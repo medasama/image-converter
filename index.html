@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<title>変換 — Convert Bench</title>
+<title>画像なんでも変換</title>
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Convert Bench">
+<meta name="apple-mobile-web-app-title" content="画像なんでも変換">
 <meta name="theme-color" content="#1c1b1a">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./icon-196.png" sizes="196x196">
@@ -37,7 +37,7 @@
   }
   .wrap{max-width:720px;margin:0 auto;}
 
-  header{margin-bottom:28px;}
+  header{margin-bottom:20px;}
   .eyebrow{
     font-size:11px;letter-spacing:.18em;text-transform:uppercase;
     color:var(--amber);margin-bottom:8px;
@@ -52,11 +52,27 @@
   .sub{color:#b9b3a4;font-size:13px;line-height:1.6;max-width:52ch;}
 
   .sprocket{
-    display:flex;gap:6px;margin:18px 0 26px;
+    display:flex;gap:6px;margin:18px 0 22px;
   }
   .sprocket span{
     width:8px;height:8px;border-radius:1px;background:var(--line);
   }
+
+  /* モード切り替えタブ */
+  .tabs{display:flex;gap:6px;margin-bottom:16px;}
+  .tab{
+    flex:1;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600;font-size:14px;
+    padding:12px 10px;
+    border-radius:4px;
+    border:1px solid var(--line);
+    background:transparent;
+    color:#b9b3a4;
+    cursor:pointer;
+  }
+  .tab.active{background:var(--paper);color:var(--ink);border-color:var(--paper);}
+  .tab small{display:block;font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:10.5px;margin-top:2px;opacity:.75;}
 
   .panel{
     background:var(--paper);
@@ -82,7 +98,7 @@
   #dropzone{
     border:1.5px dashed #8f887a;
     border-radius:4px;
-    padding:36px 16px;
+    padding:30px 16px;
     text-align:center;
     cursor:pointer;
     transition:border-color .15s, background .15s;
@@ -101,7 +117,7 @@
   }
   .field{display:flex;flex-direction:column;gap:6px;}
   .field label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7a7364;}
-  select{
+  select, input[type=number]{
     font-family:'IBM Plex Mono',monospace;
     font-size:14px;
     padding:8px 10px;
@@ -110,9 +126,12 @@
     background:#fff;
     color:var(--ink);
   }
+  input[type=number]{width:90px;}
+  .inline{display:flex;align-items:center;gap:6px;font-size:13px;}
   input[type=range]{width:150px;accent-color:var(--amber-dim);}
   .qval{font-size:12px;color:var(--teal);min-width:34px;}
   .qrow{display:flex;align-items:center;gap:8px;}
+  .fixed{font-size:14px;padding:8px 0;}
 
   .btn{
     font-family:'Space Grotesk',sans-serif;
@@ -133,25 +152,39 @@
     border:1px solid var(--ink);
     color:var(--ink);
   }
+  .btn.big{width:100%;font-size:15px;padding:14px 18px;}
 
   .note{font-size:11.5px;color:#7a7364;margin-top:10px;line-height:1.6;}
+  .progress{font-size:12px;color:var(--teal);margin-top:10px;min-height:1em;}
 
-  .list{display:flex;flex-direction:column;gap:1px;background:#d8d0be;border-radius:4px;overflow:hidden;}
+  .list{display:flex;flex-direction:column;gap:1px;background:#d8d0be;border-radius:4px;overflow:hidden;margin-top:12px;}
+  .list:empty{display:none;}
   .row{
     background:var(--paper);
     display:flex;align-items:center;gap:12px;
-    padding:12px 14px;
+    padding:10px 14px;
   }
   .thumb{
     width:44px;height:44px;border-radius:3px;object-fit:cover;
     background:#d8d0be;flex-shrink:0;
+  }
+  /* 透過画像は市松模様の上に表示して、透明部分が分かるようにする */
+  .thumb.checker{
+    object-fit:contain;
+    background-color:#fff;
+    background-image:
+      linear-gradient(45deg,#d8d0be 25%,transparent 25%,transparent 75%,#d8d0be 75%),
+      linear-gradient(45deg,#d8d0be 25%,transparent 25%,transparent 75%,#d8d0be 75%);
+    background-size:10px 10px;
+    background-position:0 0,5px 5px;
   }
   .meta{flex:1;min-width:0;}
   .fname{font-size:12.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
   .fstat{font-size:11px;color:#7a7364;margin-top:2px;}
   .fstat.err{color:var(--err);}
   .fstat.ok{color:var(--ok);}
-  .dlbtn{
+  .fstat.warn{color:var(--amber-dim);}
+  .dlbtn, .rmbtn{
     font-family:'IBM Plex Mono',monospace;
     font-size:11px;
     padding:6px 10px;
@@ -162,31 +195,51 @@
     cursor:pointer;
     white-space:nowrap;
   }
+  .rmbtn{border-color:#c9c0ad;color:#7a7364;}
   .dlbtn:disabled{opacity:.3;cursor:default;}
   .spin{
     width:14px;height:14px;border-radius:50%;
     border:2px solid #c9c0ad;border-top-color:var(--amber-dim);
-    animation:spin .7s linear infinite;flex-shrink:0;
+    animation:spin .7s linear infinite;flex-shrink:0;margin:0 15px;
   }
   @keyframes spin{to{transform:rotate(360deg);}}
 
   .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
   footer{margin-top:24px;font-size:11px;color:#7a7364;line-height:1.7;}
+  footer a{color:#9a9384;}
+  [hidden]{display:none !important;}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
     <div class="eyebrow">Local / No Upload</div>
-    <h1>Convert Bench</h1>
-    <p class="sub">HEIC(iPhone写真)はもちろん、JPEG・PNG・WebP・GIFも読み込めます。好きな形式(JPEG / PNG / PDF)に変換。処理はすべてこの端末のブラウザ内で完結し、どこにもアップロードされません。</p>
+    <h1>画像なんでも変換</h1>
+    <p class="sub">HEIC(iPhone写真)・JPEG・PNG・WebP・GIFを読み込んで、JPEG / PNG / PDF に変換。背景を消して透明なPNGにすることもできます。処理はすべてこの端末のブラウザ内で完結し、どこにもアップロードされません。</p>
     <div class="sprocket">
       <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
     </div>
   </header>
 
+  <div class="tabs" role="tablist">
+    <button class="tab active" data-mode="convert" role="tab">変換<small>形式・サイズ・容量・PDF</small></button>
+    <button class="tab" data-mode="bg" role="tab">背景を消す<small>透明なPNGにする</small></button>
+  </div>
+
   <div class="panel">
-    <div class="panel-label">01 — 出力設定</div>
+    <div class="panel-label">01 — ファイル投入</div>
+    <div id="dropzone">
+      <span class="icon">⌘</span>
+      <div class="main">ここに画像をドロップ、またはタップして選択</div>
+      <div class="hint">HEIC / HEIF / JPEG / PNG / WebP / GIF、複数ファイル可</div>
+    </div>
+    <input type="file" id="fileInput" accept=".heic,.heif,image/*" multiple>
+    <div class="list" id="srcList"></div>
+  </div>
+
+  <!-- 変換タブの設定 -->
+  <div class="panel" id="convertPanel">
+    <div class="panel-label">02 — 出力設定</div>
     <div class="controls">
       <div class="field">
         <label for="fmt">変換先</label>
@@ -196,14 +249,7 @@
           <option value="application/pdf">PDF</option>
         </select>
       </div>
-      <div class="field" id="qualityField">
-        <label for="quality">画質</label>
-        <div class="qrow">
-          <input type="range" id="quality" min="0.3" max="1" step="0.05" value="0.85">
-          <span class="qval" id="qualityVal">85%</span>
-        </div>
-      </div>
-      <div class="field" id="pdfModeField" style="display:none;">
+      <div class="field" id="pdfModeField" hidden>
         <label for="pdfMode">PDFの作り方</label>
         <select id="pdfMode">
           <option value="individual">1枚ずつ個別のPDF</option>
@@ -220,79 +266,165 @@
           <option value="2000">2000px</option>
         </select>
       </div>
+      <div class="field">
+        <label for="sizeLimit">容量上限</label>
+        <select id="sizeLimit">
+          <option value="none">指定しない</option>
+          <option value="300">300KB</option>
+          <option value="500">500KB</option>
+          <option value="1024">1MB</option>
+          <option value="2048">2MB</option>
+          <option value="3072">3MB</option>
+          <option value="5120">5MB</option>
+          <option value="custom">数値で指定</option>
+        </select>
+      </div>
+      <div class="field" id="customLimitField" hidden>
+        <label for="customLimit">上限(KB)</label>
+        <div class="inline"><input type="number" id="customLimit" min="20" step="10" value="800"> KB</div>
+      </div>
+      <div class="field" id="qualityField">
+        <label for="quality">画質</label>
+        <div class="qrow">
+          <input type="range" id="quality" min="0.3" max="1" step="0.05" value="0.85">
+          <span class="qval" id="qualityVal">85%</span>
+        </div>
+      </div>
     </div>
-    <div class="note" id="pdfNote" style="display:none;">身分証明書など複数枚を1つの提出用ファイルにしたい場合は「まとめる」を選んでください。</div>
-    <div class="note">元画像より長辺が小さい場合は縮小されません。5MB程度の上限があるアップロード先には、1200px前後+画質85%あたりがおすすめです。</div>
+    <div class="note" id="pdfNote" hidden>身分証明書など複数枚を1つの提出用ファイルにしたい場合は「まとめる」を選んでください。</div>
+    <div class="note" id="limitNote" hidden></div>
+    <div class="note">元画像より長辺が小さい場合は縮小されません。提出先に容量の上限があるときは「容量上限」を選ぶと、画質とサイズを自動で調整します。</div>
+  </div>
+
+  <!-- 背景を消すタブの設定 -->
+  <div class="panel" id="bgPanel" hidden>
+    <div class="panel-label">02 — 出力設定</div>
+    <div class="controls">
+      <div class="field">
+        <label>変換先</label>
+        <div class="fixed">PNG（背景は透明）</div>
+      </div>
+      <div class="field">
+        <label for="bgResizeMax">サイズ上限(長辺)</label>
+        <select id="bgResizeMax">
+          <option value="none" selected>リサイズしない</option>
+          <option value="800">800px</option>
+          <option value="1200">1200px</option>
+          <option value="1600">1600px</option>
+          <option value="2000">2000px</option>
+        </select>
+      </div>
+    </div>
+    <div class="note">背景の切り抜きはこの端末の中でAIが行います（画像は外に送られません）。初回だけAIのデータ（数十MB）を読み込むので少し時間がかかります。2回目からは速くなります。人物・物・動物など、主役がはっきりした写真ほどきれいに切り抜けます。</div>
   </div>
 
   <div class="panel">
-    <div class="panel-label">02 — ファイル投入</div>
-    <div id="dropzone">
-      <span class="icon">⌘</span>
-      <div class="main">ここに画像をドロップ、またはタップして選択</div>
-      <div class="hint">HEIC / HEIF / JPEG / PNG / WebP / GIF、複数ファイル可</div>
-    </div>
-    <input type="file" id="fileInput" accept=".heic,.heif,image/*" multiple>
-  </div>
-
-  <div class="panel" id="resultPanel" style="display:none;">
-    <div class="panel-label">03 — 結果</div>
-    <div class="list" id="list"></div>
-    <div class="actions">
-      <button class="btn" id="downloadAllBtn" disabled>すべてダウンロード</button>
-      <button class="btn secondary" id="clearBtn">クリア</button>
+    <div class="panel-label">03 — 実行</div>
+    <button class="btn big" id="runBtn" disabled>変換する</button>
+    <div class="progress" id="progress"></div>
+    <div class="list" id="outList"></div>
+    <div class="actions" id="outActions" hidden>
+      <button class="btn" id="downloadAllBtn">すべてダウンロード</button>
+      <button class="btn secondary" id="clearBtn">全部クリア</button>
     </div>
   </div>
 
   <footer>
-    変換後もこのタブを閉じるまではブラウザのメモリ内にのみ画像が保持されます。閉じると消えるので、必要な分は先にダウンロードしてください。
+    画像はこのタブを閉じるまでブラウザのメモリ内にのみ保持されます。閉じると消えるので、必要な分は先にダウンロードしてください。<br>
+    背景の切り抜きには <a href="https://github.com/imgly/background-removal-js" target="_blank" rel="noopener">@imgly/background-removal</a>（AGPL-3.0）を使っています。
   </footer>
 </div>
 
 <script>
-const dropzone = document.getElementById('dropzone');
-const fileInput = document.getElementById('fileInput');
-const list = document.getElementById('list');
-const resultPanel = document.getElementById('resultPanel');
-const downloadAllBtn = document.getElementById('downloadAllBtn');
-const clearBtn = document.getElementById('clearBtn');
-const fmtSelect = document.getElementById('fmt');
-const qualityInput = document.getElementById('quality');
-const qualityVal = document.getElementById('qualityVal');
-const qualityField = document.getElementById('qualityField');
-const pdfModeField = document.getElementById('pdfModeField');
-const pdfModeSelect = document.getElementById('pdfMode');
-const pdfNote = document.getElementById('pdfNote');
-const resizeSelect = document.getElementById('resizeMax');
+const $ = id => document.getElementById(id);
+const dropzone = $('dropzone');
+const fileInput = $('fileInput');
+const srcList = $('srcList');
+const outList = $('outList');
+const outActions = $('outActions');
+const runBtn = $('runBtn');
+const progressEl = $('progress');
+const downloadAllBtn = $('downloadAllBtn');
+const clearBtn = $('clearBtn');
+const fmtSelect = $('fmt');
+const qualityInput = $('quality');
+const qualityVal = $('qualityVal');
+const qualityField = $('qualityField');
+const pdfModeField = $('pdfModeField');
+const pdfModeSelect = $('pdfMode');
+const pdfNote = $('pdfNote');
+const resizeSelect = $('resizeMax');
+const sizeLimitSelect = $('sizeLimit');
+const customLimitField = $('customLimitField');
+const customLimitInput = $('customLimit');
+const limitNote = $('limitNote');
+const bgResizeSelect = $('bgResizeMax');
 
-function getResizeMax(){
-  const v = resizeSelect.value;
-  return v === 'none' ? null : parseInt(v, 10);
+// 開くたびに「変換」タブから始める（モードは保存しない）
+let mode = 'convert';
+let sources = []; // {id, file, name, status:'loading'|'ready'|'error', canvas, thumbUrl, errMsg}
+let outputs = []; // {id, name, outName, blob, blobUrl, thumbUrl, notes, warn}
+let running = false;
+
+function escapeHtml(s){
+  return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
-
-let items = []; // {id, name, status, blobUrl, blob, outName, width, height, jpegDataUrl, previewUrl}
-
-function isPdf(){ return fmtSelect.value === 'application/pdf'; }
-function isMerge(){ return isPdf() && pdfModeSelect.value === 'merge'; }
 function isHeicFile(file){
   return /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 }
-
-function updateFieldVisibility(){
-  qualityField.style.display = (fmtSelect.value === 'image/jpeg' || isPdf()) ? 'flex' : 'none';
-  pdfModeField.style.display = isPdf() ? 'flex' : 'none';
-  pdfNote.style.display = isPdf() ? 'block' : 'none';
-  downloadAllBtn.textContent = isMerge() ? 'PDFにまとめてダウンロード' : 'すべてダウンロード';
-  list.querySelectorAll('.dlbtn').forEach(b => { b.style.display = isMerge() ? 'none' : 'inline-block'; });
+function baseName(name){ return name.replace(/\.[^.]+$/, ''); }
+function fmtSize(bytes){
+  return bytes >= 1024 * 1024 ? (bytes / 1024 / 1024).toFixed(2) + ' MB' : Math.round(bytes / 1024) + ' KB';
 }
-fmtSelect.addEventListener('change', updateFieldVisibility);
-pdfModeSelect.addEventListener('change', updateFieldVisibility);
-updateFieldVisibility();
+function isPdf(){ return fmtSelect.value === 'application/pdf'; }
+function isMerge(){ return isPdf() && pdfModeSelect.value === 'merge'; }
+function getMax(sel){ return sel.value === 'none' ? null : parseInt(sel.value, 10); }
+function getLimitBytes(){
+  if (sizeLimitSelect.value === 'none') return null;
+  const kb = sizeLimitSelect.value === 'custom' ? parseFloat(customLimitInput.value) : parseFloat(sizeLimitSelect.value);
+  return kb > 0 ? Math.round(kb * 1024) : null;
+}
 
+/* ---------- タブ ---------- */
+document.querySelectorAll('.tab').forEach(t => {
+  t.addEventListener('click', () => {
+    if (running || t.dataset.mode === mode) return;
+    mode = t.dataset.mode;
+    document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+    $('convertPanel').hidden = mode !== 'convert';
+    $('bgPanel').hidden = mode !== 'bg';
+    clearOutputs();
+    updateRunBtn();
+  });
+});
+
+/* ---------- 設定の表示切り替え ---------- */
+function updateFieldVisibility(){
+  const limit = getLimitBytes();
+  customLimitField.hidden = sizeLimitSelect.value !== 'custom';
+  pdfModeField.hidden = !isPdf();
+  pdfNote.hidden = !isPdf();
+  // 容量上限を指定したときは画質を自動で決めるので、スライダーは隠す
+  qualityField.hidden = !(fmtSelect.value === 'image/jpeg' || isPdf()) || !!limit;
+  if (limit){
+    limitNote.hidden = false;
+    limitNote.textContent = fmtSelect.value === 'image/png'
+      ? 'PNGは画質を下げられないため、画像を縮小して上限に収めます。'
+      : isMerge() ? 'まとめたPDF全体が上限に収まるよう、画質とサイズを自動で調整します。'
+      : '上限に収まる範囲で、できるだけ高い画質にします。画質を最低まで下げても収まらないときは、画像を縮小します。';
+  } else {
+    limitNote.hidden = true;
+  }
+}
+[fmtSelect, pdfModeSelect, resizeSelect, sizeLimitSelect, customLimitInput, qualityInput, bgResizeSelect].forEach(el => {
+  el.addEventListener('change', () => { updateFieldVisibility(); clearOutputs(); });
+});
 qualityInput.addEventListener('input', () => {
   qualityVal.textContent = Math.round(qualityInput.value * 100) + '%';
 });
+updateFieldVisibility();
 
+/* ---------- ファイル投入 ---------- */
 dropzone.addEventListener('click', () => fileInput.click());
 dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
 dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
@@ -301,227 +433,461 @@ dropzone.addEventListener('drop', e => {
   dropzone.classList.remove('drag');
   handleFiles(e.dataTransfer.files);
 });
-fileInput.addEventListener('change', e => handleFiles(e.target.files));
-
-function extFor(mime){
-  if (mime === 'image/png') return 'png';
-  if (mime === 'application/pdf') return 'pdf';
-  return 'jpg';
-}
+fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
 
 function handleFiles(fileList){
-  const files = Array.from(fileList).filter(f =>
-    /^image\//.test(f.type) || isHeicFile(f)
-  );
+  if (running) return;
+  const files = Array.from(fileList).filter(f => /^image\//.test(f.type) || isHeicFile(f));
   if (files.length === 0) return;
-
-  resultPanel.style.display = 'block';
-  downloadAllBtn.disabled = true;
-
+  clearOutputs();
   files.forEach(file => {
-    const id = Math.random().toString(36).slice(2);
-    const row = { id, name: file.name, status: 'pending' };
-    items.push(row);
-    renderRow(row);
-    convertOne(file, row);
+    const src = { id: Math.random().toString(36).slice(2), file, name: file.name, status: 'loading' };
+    sources.push(src);
+    renderSrc(src);
+    loadSource(src);
   });
+  updateRunBtn();
 }
 
-function renderRow(row){
-  let el = document.getElementById('row-' + row.id);
+async function loadSource(src){
+  try {
+    src.canvas = await decodeToCanvas(src.file);
+    src.thumbUrl = makeThumb(src.canvas, 'image/png');
+    src.status = 'ready';
+  } catch (err) {
+    src.status = 'error';
+    src.errMsg = (err && err.message) ? err.message : '読み込めませんでした';
+  }
+  renderSrc(src);
+  updateRunBtn();
+}
+
+function renderSrc(src){
+  let el = $('src-' + src.id);
   if (!el){
     el = document.createElement('div');
     el.className = 'row';
-    el.id = 'row-' + row.id;
-    list.appendChild(el);
+    el.id = 'src-' + src.id;
+    srcList.appendChild(el);
   }
-  const statusHtml = row.status === 'pending'
-    ? `<div class="spin"></div>`
-    : `<img class="thumb" src="${row.previewUrl || ''}" onerror="this.style.display='none'">`;
-
-  const fstatText = row.status === 'pending' ? '変換中…'
-    : row.status === 'error' ? 'エラー：' + row.errMsg
-    : `${row.outName} — ${row.sizeKb} KB`;
-
-  const fstatClass = row.status === 'error' ? 'err' : row.status === 'done' ? 'ok' : '';
-  const dlDisplay = isMerge() ? 'none' : 'inline-block';
-
+  const left = src.status === 'loading' ? '<div class="spin"></div>' : `<img class="thumb checker" src="${src.thumbUrl || ''}" alt="">`;
+  const stat = src.status === 'loading' ? '読み込み中…'
+    : src.status === 'error' ? 'エラー：' + escapeHtml(src.errMsg)
+    : `${src.canvas.width}×${src.canvas.height}px ・ ${fmtSize(src.file.size)}`;
   el.innerHTML = `
-    ${statusHtml}
+    ${left}
     <div class="meta">
-      <div class="fname">${row.name}</div>
-      <div class="fstat ${fstatClass}">${fstatText}</div>
+      <div class="fname">${escapeHtml(src.name)}</div>
+      <div class="fstat ${src.status === 'error' ? 'err' : ''}">${stat}</div>
     </div>
-    <button class="dlbtn" style="display:${dlDisplay};" ${row.status === 'done' ? '' : 'disabled'} data-id="${row.id}">保存</button>
+    <button class="rmbtn" title="外す">×</button>
   `;
-  const btn = el.querySelector('.dlbtn');
-  if (row.status === 'done'){
-    btn.addEventListener('click', () => downloadRow(row));
-  }
+  el.querySelector('.rmbtn').addEventListener('click', () => {
+    if (running) return;
+    sources = sources.filter(s => s !== src);
+    el.remove();
+    clearOutputs();
+    updateRunBtn();
+  });
 }
 
+function updateRunBtn(){
+  const ready = sources.filter(s => s.status === 'ready').length;
+  const loading = sources.some(s => s.status === 'loading');
+  runBtn.disabled = running || loading || ready === 0;
+  if (mode === 'bg') runBtn.textContent = ready > 0 ? `${ready}枚の背景を消す` : '背景を消す';
+  else runBtn.textContent = ready > 0 ? `${ready}枚を変換する` : '変換する';
+}
+
+/* ---------- 画像処理の部品 ---------- */
 function loadImageEl(url){
   return new Promise((resolve, reject) => {
     const img = new Image();
     img.onload = () => resolve(img);
-    img.onerror = reject;
+    img.onerror = () => reject(new Error('画像を読み込めませんでした'));
     img.src = url;
   });
 }
-
 function canvasToBlob(canvas, type, quality){
-  return new Promise(resolve => {
-    canvas.toBlob(blob => resolve(blob), type, quality);
+  return new Promise((resolve, reject) => {
+    canvas.toBlob(blob => blob ? resolve(blob) : reject(new Error('書き出しに失敗しました')), type, quality);
   });
 }
 
-// Decode any supported input (including HEIC) into a canvas we can re-encode freely.
+// HEICを含むどの入力も、自由に書き出せるcanvasにする
 async function decodeToCanvas(file){
-  let decodeUrl;
-  let revokeAfter = false;
-
+  let blob = file;
   if (isHeicFile(file)){
     const converted = await heic2any({ blob: file, toType: 'image/png' });
-    const pngBlob = Array.isArray(converted) ? converted[0] : converted;
-    decodeUrl = URL.createObjectURL(pngBlob);
-    revokeAfter = true;
-  } else {
-    decodeUrl = URL.createObjectURL(file);
-    revokeAfter = true;
+    blob = Array.isArray(converted) ? converted[0] : converted;
   }
-
-  const img = await loadImageEl(decodeUrl);
-  const canvas = document.createElement('canvas');
-  canvas.width = img.naturalWidth;
-  canvas.height = img.naturalHeight;
-  const ctx = canvas.getContext('2d');
-  ctx.drawImage(img, 0, 0);
-
-  if (revokeAfter) URL.revokeObjectURL(decodeUrl);
-  return canvas;
+  const url = URL.createObjectURL(blob);
+  try {
+    const img = await loadImageEl(url);
+    const canvas = document.createElement('canvas');
+    canvas.width = img.naturalWidth;
+    canvas.height = img.naturalHeight;
+    canvas.getContext('2d').drawImage(img, 0, 0);
+    return canvas;
+  } finally {
+    URL.revokeObjectURL(url);
+  }
 }
 
-// Downscale a canvas so its longer side is at most maxDim. No-op if already smaller.
+function scaleCanvas(canvas, scale){
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(canvas.width * scale));
+  c.height = Math.max(1, Math.round(canvas.height * scale));
+  const ctx = c.getContext('2d');
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(canvas, 0, 0, c.width, c.height);
+  return c;
+}
+// 長辺がmaxDimを超えるときだけ縮小する
 function resizeCanvasIfNeeded(canvas, maxDim){
   const longSide = Math.max(canvas.width, canvas.height);
   if (!maxDim || longSide <= maxDim) return canvas;
+  return scaleCanvas(canvas, maxDim / longSide);
+}
+// JPEGは透明を持てないので、白で塗ってから描く
+function flattenOnWhite(canvas){
+  const c = document.createElement('canvas');
+  c.width = canvas.width; c.height = canvas.height;
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#fff';
+  ctx.fillRect(0, 0, c.width, c.height);
+  ctx.drawImage(canvas, 0, 0);
+  return c;
+}
+function makeThumb(canvas, type){
+  const t = resizeCanvasIfNeeded(canvas, 120);
+  return type === 'image/png' ? t.toDataURL('image/png') : flattenOnWhite(t).toDataURL('image/jpeg', 0.7);
+}
 
-  const scale = maxDim / longSide;
-  const newW = Math.round(canvas.width * scale);
-  const newH = Math.round(canvas.height * scale);
+const MIN_Q = 0.3, MAX_Q = 0.92;
 
-  const resized = document.createElement('canvas');
-  resized.width = newW;
-  resized.height = newH;
-  const ctx = resized.getContext('2d');
-  ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(canvas, 0, 0, canvas.width, canvas.height, 0, 0, newW, newH);
-  return resized;
+// 容量上限に収まるJPEGを作る。画質を二分探索し、最低画質でも超えるときは縮小してやり直す
+async function encodeJpegToLimit(canvas, limit){
+  let c = canvas, shrunk = false;
+  for (let attempt = 0; attempt < 10; attempt++){
+    const minBlob = await canvasToBlob(c, 'image/jpeg', MIN_Q);
+    if (minBlob.size <= limit){
+      const top = await canvasToBlob(c, 'image/jpeg', MAX_Q);
+      if (top.size <= limit) return { blob: top, canvas: c, quality: MAX_Q, shrunk, fit: true };
+      let lo = MIN_Q, hi = MAX_Q, best = minBlob, bestQ = MIN_Q;
+      for (let i = 0; i < 7; i++){
+        const q = (lo + hi) / 2;
+        const b = await canvasToBlob(c, 'image/jpeg', q);
+        if (b.size <= limit){ best = b; bestQ = q; lo = q; } else { hi = q; }
+      }
+      return { blob: best, canvas: c, quality: bestQ, shrunk, fit: true };
+    }
+    if (c.width < 32 || c.height < 32) break;
+    const scale = Math.max(0.5, Math.min(0.9, Math.sqrt(limit / minBlob.size) * 0.95));
+    c = scaleCanvas(c, scale);
+    shrunk = true;
+  }
+  const blob = await canvasToBlob(c, 'image/jpeg', MIN_Q);
+  return { blob, canvas: c, quality: MIN_Q, shrunk, fit: blob.size <= limit };
+}
+
+// PNGは画質を下げられないので、縮小して上限に収める
+async function encodePngToLimit(canvas, limit){
+  let c = canvas, shrunk = false;
+  let blob = await canvasToBlob(c, 'image/png');
+  for (let attempt = 0; attempt < 12 && blob.size > limit; attempt++){
+    if (c.width < 32 || c.height < 32) break;
+    const scale = Math.max(0.5, Math.min(0.92, Math.sqrt(limit / blob.size) * 0.95));
+    c = scaleCanvas(c, scale);
+    shrunk = true;
+    blob = await canvasToBlob(c, 'image/png');
+  }
+  return { blob, canvas: c, shrunk, fit: blob.size <= limit };
+}
+
+function blobToDataUrl(blob){
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(r.result);
+    r.onerror = () => reject(new Error('読み込みに失敗しました'));
+    r.readAsDataURL(blob);
+  });
 }
 
 function buildPdf(pages){
   // pages: [{dataUrl, width, height}]
   const first = pages[0];
   const { jsPDF } = window.jspdf;
-  const orientation = first.width >= first.height ? 'l' : 'p';
-  const pdf = new jsPDF({ orientation, unit: 'px', format: [first.width, first.height] });
+  const pdf = new jsPDF({ orientation: first.width >= first.height ? 'l' : 'p', unit: 'px', format: [first.width, first.height] });
   pages.forEach((p, idx) => {
-    if (idx > 0){
-      pdf.addPage([p.width, p.height], p.width >= p.height ? 'l' : 'p');
-    }
+    if (idx > 0) pdf.addPage([p.width, p.height], p.width >= p.height ? 'l' : 'p');
     pdf.addImage(p.dataUrl, 'JPEG', 0, 0, p.width, p.height);
   });
   return pdf;
 }
+const PDF_OVERHEAD = 4 * 1024; // PDFの枠の分（1ページあたりの目安）
 
-async function convertOne(file, row){
+/* ---------- 実行 ---------- */
+runBtn.addEventListener('click', async () => {
+  const targets = sources.filter(s => s.status === 'ready');
+  if (targets.length === 0 || running) return;
+  clearOutputs();
+  running = true;
+  updateRunBtn();
   try {
-    const targetType = fmtSelect.value;
-    const quality = parseFloat(qualityInput.value);
+    if (mode === 'bg') await runBg(targets);
+    else if (isMerge()) await runMergePdf(targets);
+    else await runConvert(targets);
+  } finally {
+    running = false;
+    updateRunBtn();
+    const doneCount = outputs.filter(o => o.status === 'done').length;
+    outActions.hidden = outputs.length === 0;
+    downloadAllBtn.disabled = doneCount === 0;
+    downloadAllBtn.textContent = doneCount > 1 ? 'すべてダウンロード' : 'ダウンロード';
+  }
+});
 
-    let canvas = await decodeToCanvas(file);
-    canvas = resizeCanvasIfNeeded(canvas, getResizeMax());
-    const base = file.name.replace(/\.[^.]+$/, '');
-    row.width = canvas.width;
-    row.height = canvas.height;
-    row.previewUrl = canvas.toDataURL('image/jpeg', 0.7);
-
-    if (targetType === 'application/pdf'){
-      const jpegDataUrl = canvas.toDataURL('image/jpeg', quality);
-      row.jpegDataUrl = jpegDataUrl;
-
-      if (pdfModeSelect.value === 'individual'){
-        const pdf = buildPdf([{ dataUrl: jpegDataUrl, width: canvas.width, height: canvas.height }]);
-        const pdfBlob = pdf.output('blob');
-        row.blob = pdfBlob;
-        row.blobUrl = URL.createObjectURL(pdfBlob);
-        row.outName = `${base}.pdf`;
-        row.sizeKb = Math.round(pdfBlob.size / 1024);
+async function runConvert(targets){
+  const type = fmtSelect.value;
+  const limit = getLimitBytes();
+  const quality = parseFloat(qualityInput.value);
+  for (let i = 0; i < targets.length; i++){
+    const src = targets[i];
+    progressEl.textContent = `変換中… (${i + 1}/${targets.length})`;
+    const out = addOutput(src.name);
+    try {
+      let c = resizeCanvasIfNeeded(src.canvas, getMax(resizeSelect));
+      let blob, notes = [], warn = false;
+      if (type === 'image/png'){
+        if (limit){
+          const r = await encodePngToLimit(c, limit);
+          blob = r.blob; c = r.canvas;
+          if (r.shrunk) notes.push('上限に合わせて縮小');
+          if (!r.fit){ warn = true; notes.push('上限に収まりませんでした'); }
+        } else {
+          blob = await canvasToBlob(c, 'image/png');
+        }
       } else {
-        row.outName = `${base}.pdf (まとめ待ち)`;
-        row.sizeKb = Math.round(jpegDataUrl.length * 0.75 / 1024);
+        c = flattenOnWhite(c);
+        if (limit){
+          const target = type === 'application/pdf' ? Math.max(1024, limit - PDF_OVERHEAD) : limit;
+          const r = await encodeJpegToLimit(c, target);
+          blob = r.blob; c = r.canvas;
+          notes.push(`画質${Math.round(r.quality * 100)}%`);
+          if (r.shrunk) notes.push('上限に合わせて縮小');
+          if (!r.fit){ warn = true; notes.push('上限に収まりませんでした'); }
+        } else {
+          blob = await canvasToBlob(c, 'image/jpeg', quality);
+        }
+        if (type === 'application/pdf'){
+          const dataUrl = await blobToDataUrl(blob);
+          blob = buildPdf([{ dataUrl, width: c.width, height: c.height }]).output('blob');
+          if (limit && blob.size > limit && !warn){ warn = true; notes.push('上限をわずかに超えました'); }
+        }
       }
-    } else {
-      const blob = await canvasToBlob(canvas, targetType, targetType === 'image/jpeg' ? quality : undefined);
-      const url = URL.createObjectURL(blob);
-      const outName = `${base}.${extFor(targetType)}`;
-
-      row.blob = blob;
-      row.blobUrl = url;
-      row.outName = outName;
-      row.sizeKb = Math.round(blob.size / 1024);
+      const ext = type === 'image/png' ? 'png' : type === 'application/pdf' ? 'pdf' : 'jpg';
+      finishOutput(out, blob, `${baseName(src.name)}.${ext}`, c, type === 'image/png', notes, warn);
+    } catch (err) {
+      failOutput(out, err);
     }
+  }
+  progressEl.textContent = '完了しました。';
+}
 
-    row.status = 'done';
-    renderRow(row);
-    checkAllDone();
+async function runMergePdf(targets){
+  const limit = getLimitBytes();
+  const quality = parseFloat(qualityInput.value);
+  const out = addOutput(`${targets.length}枚をまとめたPDF`);
+  try {
+    progressEl.textContent = 'PDFを作っています…';
+    let flats = targets.map(s => flattenOnWhite(resizeCanvasIfNeeded(s.canvas, getMax(resizeSelect))));
+    const build = async (q) => {
+      const pages = [];
+      for (const c of flats){
+        const blob = await canvasToBlob(c, 'image/jpeg', q);
+        pages.push({ dataUrl: await blobToDataUrl(blob), width: c.width, height: c.height });
+      }
+      return buildPdf(pages).output('blob');
+    };
+    let blob, notes = [], warn = false;
+    if (!limit){
+      blob = await build(quality);
+    } else {
+      // 全ページ共通の画質で二分探索。最低画質でも超えるなら全ページを縮小してやり直す
+      let shrunk = false, done = false;
+      for (let attempt = 0; attempt < 8 && !done; attempt++){
+        progressEl.textContent = '容量を調整しています…';
+        const minBlob = await build(MIN_Q);
+        if (minBlob.size <= limit){
+          let lo = MIN_Q, hi = MAX_Q, best = minBlob, bestQ = MIN_Q;
+          for (let i = 0; i < 6; i++){
+            const q = (lo + hi) / 2;
+            const b = await build(q);
+            if (b.size <= limit){ best = b; bestQ = q; lo = q; } else { hi = q; }
+          }
+          blob = best; notes.push(`画質${Math.round(bestQ * 100)}%`); done = true;
+        } else {
+          blob = minBlob;
+          if (flats.some(c => c.width < 32 || c.height < 32)) break;
+          const scale = Math.max(0.5, Math.min(0.9, Math.sqrt(limit / minBlob.size) * 0.95));
+          flats = flats.map(c => scaleCanvas(c, scale));
+          shrunk = true;
+        }
+      }
+      if (shrunk) notes.push('上限に合わせて縮小');
+      if (!done){ warn = true; notes.push('上限に収まりませんでした'); }
+    }
+    finishOutput(out, blob, 'まとめ.pdf', flats[0], false, notes, warn);
+    out.dims = `${flats.length}ページ`;
+    renderOut(out);
+    progressEl.textContent = '完了しました。';
   } catch (err) {
-    row.status = 'error';
-    row.errMsg = (err && err.message) ? err.message : '変換に失敗しました';
-    renderRow(row);
-    checkAllDone();
+    failOutput(out, err);
+    progressEl.textContent = '';
   }
 }
 
-function checkAllDone(){
-  const anyDone = items.some(i => i.status === 'done');
-  const anyPending = items.some(i => i.status === 'pending');
-  downloadAllBtn.disabled = !anyDone || anyPending;
+/* ---------- 背景を消す ---------- */
+const BG_LIB_URL = 'https://cdn.jsdelivr.net/npm/@imgly/background-removal@1.7.0/+esm';
+let bgLibPromise = null;
+function loadBgLib(){
+  if (!bgLibPromise){
+    bgLibPromise = import(BG_LIB_URL).catch(err => { bgLibPromise = null; throw err; });
+  }
+  return bgLibPromise;
 }
 
-function downloadRow(row){
-  if (!row.blobUrl) return;
+async function runBg(targets){
+  progressEl.textContent = '背景切り抜きの準備をしています…';
+  let lib;
+  try {
+    lib = await loadBgLib();
+  } catch (err) {
+    progressEl.textContent = '背景切り抜きの準備に失敗しました。通信状況を確認して、もう一度お試しください。';
+    return;
+  }
+  for (let i = 0; i < targets.length; i++){
+    const src = targets[i];
+    const label = `背景を消しています… (${i + 1}/${targets.length})`;
+    progressEl.textContent = label;
+    const out = addOutput(src.name);
+    try {
+      const c = resizeCanvasIfNeeded(src.canvas, getMax(bgResizeSelect));
+      const input = await canvasToBlob(c, 'image/png');
+      const blob = await lib.removeBackground(input, {
+        output: { format: 'image/png' },
+        progress: (key, current, total) => {
+          // 初回のAIデータ読み込み中だけ進捗を出す
+          if (/^fetch/.test(key) && total){
+            progressEl.textContent = `AIのデータを読み込んでいます（初回のみ）… ${Math.round(current / total * 100)}%`;
+          } else {
+            progressEl.textContent = label;
+          }
+        },
+      });
+      const url = URL.createObjectURL(blob);
+      let resultCanvas;
+      try {
+        const img = await loadImageEl(url);
+        resultCanvas = document.createElement('canvas');
+        resultCanvas.width = img.naturalWidth; resultCanvas.height = img.naturalHeight;
+        resultCanvas.getContext('2d').drawImage(img, 0, 0);
+      } finally {
+        URL.revokeObjectURL(url);
+      }
+      finishOutput(out, blob, `${baseName(src.name)}_透過.png`, resultCanvas, true, [], false);
+    } catch (err) {
+      failOutput(out, err);
+    }
+  }
+  progressEl.textContent = '完了しました。';
+}
+
+/* ---------- 結果の表示 ---------- */
+function addOutput(name){
+  const out = { id: Math.random().toString(36).slice(2), name, status: 'pending' };
+  outputs.push(out);
+  renderOut(out);
+  return out;
+}
+function finishOutput(out, blob, outName, canvas, transparent, notes, warn){
+  out.status = 'done';
+  out.blob = blob;
+  out.blobUrl = URL.createObjectURL(blob);
+  out.outName = outName;
+  out.thumbUrl = makeThumb(canvas, transparent ? 'image/png' : 'image/jpeg');
+  out.checker = transparent;
+  out.dims = `${canvas.width}×${canvas.height}px`;
+  out.notes = notes;
+  out.warn = warn;
+  renderOut(out);
+}
+function failOutput(out, err){
+  out.status = 'error';
+  out.errMsg = (err && err.message) ? err.message : '処理に失敗しました';
+  renderOut(out);
+}
+function renderOut(out){
+  let el = $('out-' + out.id);
+  if (!el){
+    el = document.createElement('div');
+    el.className = 'row';
+    el.id = 'out-' + out.id;
+    outList.appendChild(el);
+  }
+  const left = out.status === 'pending' ? '<div class="spin"></div>'
+    : `<img class="thumb ${out.checker ? 'checker' : ''}" src="${out.thumbUrl || ''}" alt="">`;
+  let stat, cls = '';
+  if (out.status === 'pending'){ stat = '処理中…'; }
+  else if (out.status === 'error'){ stat = 'エラー：' + out.errMsg; cls = 'err'; }
+  else {
+    stat = [fmtSize(out.blob.size), out.dims, ...(out.notes || [])].join(' ・ ');
+    cls = out.warn ? 'warn' : 'ok';
+  }
+  el.innerHTML = `
+    ${left}
+    <div class="meta">
+      <div class="fname">${escapeHtml(out.outName || out.name)}</div>
+      <div class="fstat ${cls}">${escapeHtml(stat)}</div>
+    </div>
+    <button class="dlbtn" ${out.status === 'done' ? '' : 'disabled'}>保存</button>
+  `;
+  if (out.status === 'done') el.querySelector('.dlbtn').addEventListener('click', () => downloadOut(out));
+}
+
+function downloadOut(out){
+  if (!out.blobUrl) return;
   const a = document.createElement('a');
-  a.href = row.blobUrl;
-  a.download = row.outName;
+  a.href = out.blobUrl;
+  a.download = out.outName;
   document.body.appendChild(a);
   a.click();
   a.remove();
 }
-
 downloadAllBtn.addEventListener('click', () => {
-  if (isMerge()){
-    const doneItems = items.filter(i => i.status === 'done' && i.jpegDataUrl);
-    if (doneItems.length === 0) return;
-    const pages = doneItems.map(i => ({ dataUrl: i.jpegDataUrl, width: i.width, height: i.height }));
-    const pdf = buildPdf(pages);
-    pdf.save('converted.pdf');
-  } else {
-    items.filter(i => i.status === 'done').forEach((row, idx) => {
-      setTimeout(() => downloadRow(row), idx * 300);
-    });
-  }
+  outputs.filter(o => o.status === 'done').forEach((o, idx) => setTimeout(() => downloadOut(o), idx * 300));
 });
+
+// 設定・タブ・投入ファイルが変わったら、古い結果は消す（古い設定のまま保存しないように）
+function clearOutputs(){
+  if (running) return;
+  outputs.forEach(o => { if (o.blobUrl) URL.revokeObjectURL(o.blobUrl); });
+  outputs = [];
+  outList.innerHTML = '';
+  outActions.hidden = true;
+  progressEl.textContent = '';
+}
 
 clearBtn.addEventListener('click', () => {
-  items.forEach(i => {
-    if (i.blobUrl) URL.revokeObjectURL(i.blobUrl);
-  });
-  items = [];
-  list.innerHTML = '';
-  resultPanel.style.display = 'none';
-  fileInput.value = '';
+  if (running) return;
+  clearOutputs();
+  sources = [];
+  srcList.innerHTML = '';
+  updateRunBtn();
 });
+
+updateRunBtn();
 </script>
 </body>
 </html>
