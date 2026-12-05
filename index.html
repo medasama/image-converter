@@ -207,10 +207,39 @@
   .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
   footer{margin-top:24px;font-size:11px;color:#7a7364;line-height:1.7;}
   footer a{color:#9a9384;}
+  /* モード表示：どちらにいるかを色と帯で示す */
+  body[data-mode="bg"]{--accent:#7fb7c4;}
+  body[data-mode="convert"]{--accent:var(--amber);}
+  body{border-top:6px solid var(--accent);}
+  .tab.active{box-shadow:0 0 0 2px var(--accent);}
+  .tab.active::after{content:'▼ いまここ';display:block;font-size:10px;color:#7a7364;margin-top:4px;font-family:'IBM Plex Mono',monospace;font-weight:500;}
+  .modebar{
+    display:flex;align-items:center;gap:10px;flex-wrap:wrap;
+    background:var(--paper);color:var(--ink);
+    border-left:8px solid var(--accent);border-radius:4px;
+    padding:12px 16px;margin-bottom:16px;
+    font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;
+  }
+  .modebar small{font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:11.5px;color:#7a7364;}
+  body[data-mode="bg"] .panel{background-color:#e4eef0;}
+  body[data-mode="bg"] .panel-label{color:#2f6b78;}
+  body[data-mode="bg"] .panel-label::before{background:#2f6b78;}
+  body[data-mode="bg"] .btn:not(.secondary){background:#7fb7c4;}
+  /* ページ全体へのドロップ */
+  #pageDrop{
+    position:fixed;inset:0;z-index:50;display:none;
+    align-items:center;justify-content:center;
+    background:rgba(28,27,26,.82);
+    color:var(--paper);font-family:'Space Grotesk',sans-serif;font-size:22px;font-weight:700;
+    border:4px dashed var(--accent);margin:10px;border-radius:8px;
+    pointer-events:none;
+  }
+  body.dragging #pageDrop{display:flex;}
   [hidden]{display:none !important;}
 </style>
 </head>
-<body>
+<body data-mode="convert">
+<div id="pageDrop">ここにドロップして追加（複数OK）</div>
 <div class="wrap">
   <header>
     <div class="eyebrow">Local / No Upload</div>
@@ -226,11 +255,13 @@
     <button class="tab" data-mode="bg" role="tab">背景を消す<small>透明なPNGにする</small></button>
   </div>
 
+  <div class="modebar" id="modebar"><span id="modeName">変換モード</span><small id="modeDesc">形式・サイズ・容量・PDFを変える</small></div>
+
   <div class="panel">
     <div class="panel-label">01 — ファイル投入</div>
     <div id="dropzone">
       <span class="icon">⌘</span>
-      <div class="main">ここに画像をドロップ、またはタップして選択</div>
+      <div class="main">画面のどこにでもドロップできます（複数まとめてOK）／タップして選択</div>
       <div class="hint">HEIC / HEIF / JPEG / PNG / WebP / GIF、複数ファイル可</div>
     </div>
     <input type="file" id="fileInput" accept=".heic,.heif,image/*" multiple>
@@ -305,12 +336,19 @@
         <div class="fixed">PNG（背景は透明）</div>
       </div>
       <div class="field">
+        <label for="bgModel">処理の速さ</label>
+        <select id="bgModel">
+          <option value="isnet_quint8" selected>速い（軽量AI）</option>
+          <option value="isnet_fp16">きれい（標準AI・やや遅い）</option>
+        </select>
+      </div>
+      <div class="field">
         <label for="bgResizeMax">サイズ上限(長辺)</label>
         <select id="bgResizeMax">
-          <option value="none" selected>リサイズしない</option>
+          <option value="none">リサイズしない</option>
           <option value="800">800px</option>
           <option value="1200">1200px</option>
-          <option value="1600">1600px</option>
+          <option value="1600" selected>1600px</option>
           <option value="2000">2000px</option>
         </select>
       </div>
@@ -359,6 +397,7 @@ const customLimitField = $('customLimitField');
 const customLimitInput = $('customLimit');
 const limitNote = $('limitNote');
 const bgResizeSelect = $('bgResizeMax');
+const bgModelSelect = $('bgModel');
 
 // 開くたびに「変換」タブから始める（モードは保存しない）
 let mode = 'convert';
@@ -390,6 +429,9 @@ document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => {
     if (running || t.dataset.mode === mode) return;
     mode = t.dataset.mode;
+    document.body.dataset.mode = mode;
+    $('modeName').textContent = mode === 'bg' ? '背景を消すモード' : '変換モード';
+    $('modeDesc').textContent = mode === 'bg' ? '背景を透明にしたPNGを作る' : '形式・サイズ・容量・PDFを変える';
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
     $('convertPanel').hidden = mode !== 'convert';
     $('bgPanel').hidden = mode !== 'bg';
@@ -416,7 +458,7 @@ function updateFieldVisibility(){
     limitNote.hidden = true;
   }
 }
-[fmtSelect, pdfModeSelect, resizeSelect, sizeLimitSelect, customLimitInput, qualityInput, bgResizeSelect].forEach(el => {
+[fmtSelect, pdfModeSelect, resizeSelect, sizeLimitSelect, customLimitInput, qualityInput, bgResizeSelect, bgModelSelect].forEach(el => {
   el.addEventListener('change', () => { updateFieldVisibility(); clearOutputs(); });
 });
 qualityInput.addEventListener('input', () => {
@@ -426,11 +468,17 @@ updateFieldVisibility();
 
 /* ---------- ファイル投入 ---------- */
 dropzone.addEventListener('click', () => fileInput.click());
-dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
-dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
-dropzone.addEventListener('drop', e => {
+// ページ全体どこにドロップしても受け付ける（複数ファイル可）
+let dragDepth = 0;
+const hasFiles = e => e.dataTransfer && Array.from(e.dataTransfer.types || []).includes('Files');
+window.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); dragDepth++; document.body.classList.add('dragging'); });
+window.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+window.addEventListener('dragleave', e => { if (!hasFiles(e)) return; dragDepth = Math.max(0, dragDepth - 1); if (!dragDepth) document.body.classList.remove('dragging'); });
+window.addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
   e.preventDefault();
-  dropzone.classList.remove('drag');
+  dragDepth = 0;
+  document.body.classList.remove('dragging');
   handleFiles(e.dataTransfer.files);
 });
 fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInput.value = ''; });
@@ -776,6 +824,7 @@ async function runBg(targets){
       const c = resizeCanvasIfNeeded(src.canvas, getMax(bgResizeSelect));
       const input = await canvasToBlob(c, 'image/png');
       const blob = await lib.removeBackground(input, {
+        model: bgModelSelect.value,
         output: { format: 'image/png' },
         progress: (key, current, total) => {
           // 初回のAIデータ読み込み中だけ進捗を出す
