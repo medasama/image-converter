@@ -236,15 +236,84 @@
   }
   body.dragging #pageDrop{display:flex;}
   [hidden]{display:none !important;}
+
+  /* ===== PDFタブ(PDF整形・PDF→MD)用 ===== */
+  .tabs{flex-wrap:wrap;}
+  .tab{flex:1 1 140px;}
+  body[data-mode="tidy"]{--accent:#a8c686;}
+  body[data-mode="md"]{--accent:#d99aae;}
+  body[data-mode="tidy"] .panel{background-color:#e9eddc;}
+  body[data-mode="tidy"] .panel-label{color:#55713a;}
+  body[data-mode="tidy"] .panel-label::before{background:#55713a;}
+  body[data-mode="tidy"] .btn:not(.secondary){background:#a8c686;}
+  body[data-mode="md"] .panel{background-color:#f0e4e7;}
+  body[data-mode="md"] .panel-label{color:#8a4a5e;}
+  body[data-mode="md"] .panel-label::before{background:#8a4a5e;}
+  body[data-mode="md"] .btn:not(.secondary){background:#d99aae;}
+
+  .pt-drop{border:1.5px dashed #8f887a;border-radius:4px;padding:34px 16px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;}
+  .pt-drop:hover{border-color:var(--amber-dim);background:#ffffff40;}
+  .pt-drop .icon{font-size:26px;margin-bottom:10px;display:block;}
+  .pt-drop .main{font-size:14px;font-weight:500;margin-bottom:4px;}
+  .pt-drop .hint{font-size:11.5px;color:#7a7364;line-height:1.6;}
+
+  .pt-status{font-size:12.5px;color:#7a7364;padding:8px 0 0;}
+  .pt-status.err{color:var(--err);}
+  .pt-spin{display:inline-block;width:12px;height:12px;border-radius:50%;border:2px solid #c9c0ad;border-top-color:var(--amber-dim);animation:spin .7s linear infinite;vertical-align:-2px;margin-right:6px;}
+
+  .pt-opts{display:flex;flex-direction:column;gap:12px;}
+  .pt-opt{display:flex;gap:10px;align-items:flex-start;font-size:13px;line-height:1.5;cursor:pointer;}
+  .pt-opt input{margin-top:3px;accent-color:var(--amber-dim);width:16px;height:16px;flex-shrink:0;}
+  .pt-opt small{display:block;color:#7a7364;font-size:11.5px;margin-top:2px;}
+  .pt-sliders{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;margin-top:16px;padding-top:14px;border-top:1px solid #d8d0be;}
+  .pt-slider label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#7a7364;margin-bottom:6px;}
+  .pt-srow{display:flex;align-items:center;gap:8px;}
+  .pt-srow input[type=range]{flex:1;width:auto;accent-color:var(--amber-dim);}
+  .pt-v{font-size:12px;color:var(--teal);min-width:48px;text-align:right;}
+
+  .pt-report{list-style:none;margin:0;padding:0;font-size:12.5px;line-height:1.7;}
+  .pt-report li{padding:7px 0;border-bottom:1px solid #d8d0be;display:flex;gap:10px;}
+  .pt-report li:last-child{border-bottom:none;}
+  .pt-report .tag{flex-shrink:0;width:128px;color:#7a7364;font-size:11px;text-transform:uppercase;letter-spacing:.04em;padding-top:2px;}
+  .pt-report .val{flex:1;min-width:0;word-break:break-all;}
+  .pt-report .ok{color:var(--ok);}
+  .pt-report .none{color:#7a7364;}
+
+  .pt-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center;}
+  .pt-toolbar .note{flex-basis:100%;margin-top:0;}
+  .btn.small{padding:7px 12px;font-size:12px;}
+  .btn.on{background:var(--teal);color:var(--paper);}
+  #tdPreview{background:#d8d0be;border-radius:4px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:14px;overflow:auto;max-height:80vh;}
+  .pt-pv{position:relative;display:inline-block;box-shadow:0 1px 8px rgba(0,0,0,.25);background:#fff;line-height:0;}
+  .pt-pv canvas{display:block;}
+  .pt-ov{position:absolute;inset:0;}
+  .pt-ov.active{cursor:crosshair;touch-action:none;outline:2px dashed var(--amber-dim);outline-offset:-2px;}
+  .pt-mk{position:absolute;border:1.5px dashed var(--amber-dim);background:rgba(232,163,61,.12);pointer-events:none;}
+  .pt-mk.tmp{background:rgba(63,110,110,.18);border-color:var(--teal);}
+
+  .pt-stats{font-size:12.5px;color:#7a7364;margin-bottom:10px;}
+  .pt-warn{font-size:12.5px;line-height:1.6;color:#7a4a12;background:#f7e9c9;border-left:4px solid var(--amber-dim);border-radius:3px;padding:10px 12px;margin-bottom:10px;}
+  .pt-text{display:block;width:100%;min-height:320px;resize:vertical;font-family:'IBM Plex Mono',monospace;font-size:13px;line-height:1.65;padding:12px;border:1px solid #c9c0ad;border-radius:3px;background:#fff;color:var(--ink);}
+  .pt-md-pv{margin-top:14px;background:#fff;border-radius:3px;padding:16px 18px;max-height:60vh;overflow:auto;font-family:system-ui,-apple-system,'Hiragino Sans','Noto Sans JP',sans-serif;font-size:14px;line-height:1.8;word-break:break-word;}
+  .pt-md-pv h1,.pt-md-pv h2,.pt-md-pv h3,.pt-md-pv h4{line-height:1.4;margin:1.2em 0 .5em;}
+  .pt-md-pv h1{font-size:1.6em;} .pt-md-pv h2{font-size:1.3em;} .pt-md-pv h3{font-size:1.12em;} .pt-md-pv h4{font-size:1em;}
+  .pt-md-pv > :first-child{margin-top:0;}
+  .pt-md-pv p{margin:.6em 0;}
+  .pt-md-pv ul,.pt-md-pv ol{padding-left:1.6em;margin:.5em 0;}
+  .pt-md-pv table{border-collapse:collapse;margin:.8em 0;font-size:.92em;display:block;overflow-x:auto;}
+  .pt-md-pv th,.pt-md-pv td{border:1px solid #c9c0ad;padding:5px 9px;text-align:left;vertical-align:top;}
+  .pt-md-pv th{background:#f2ede2;}
+  .pt-md-pv hr{border:none;border-top:1px solid #c9c0ad;margin:1.2em 0;}
+  .pt-md-pv code{background:#f2ede2;padding:1px 4px;border-radius:3px;}
 </style>
 </head>
 <body data-mode="convert">
-<div id="pageDrop">ここにドロップして追加（複数OK）</div>
+<div id="pageDrop"><span id="pageDropText">ここにドロップして追加（複数OK）</span></div>
 <div class="wrap">
   <header>
     <div class="eyebrow">Local / No Upload</div>
     <h1>画像なんでも変換</h1>
-    <p class="sub">HEIC(iPhone写真)・JPEG・PNG・WebP・GIFを読み込んで、JPEG / PNG / PDF に変換。背景を消して透明なPNGにすることもできます。処理はすべてこの端末のブラウザ内で完結し、どこにもアップロードされません。</p>
+    <p class="sub">HEIC(iPhone写真)・JPEG・PNG・WebP・GIFを読み込んで、JPEG / PNG / PDF に変換。背景を消して透明なPNGにすることもできます。PDFの整形(ヘッダー・フッター除去、1ページ化)とMarkdown化にも対応。処理はすべてこの端末のブラウザ内で完結し、どこにもアップロードされません。</p>
     <div class="sprocket">
       <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
     </div>
@@ -253,11 +322,13 @@
   <div class="tabs" role="tablist">
     <button class="tab active" data-mode="convert" role="tab">変換<small>形式・サイズ・容量・PDF</small></button>
     <button class="tab" data-mode="bg" role="tab">背景を消す<small>透明なPNGにする</small></button>
+    <button class="tab" data-mode="tidy" role="tab">PDF整形<small>余計な部分を除いて1ページに</small></button>
+    <button class="tab" data-mode="md" role="tab">PDF→MD<small>Markdownに変換</small></button>
   </div>
 
   <div class="modebar" id="modebar"><span id="modeName">変換モード</span><small id="modeDesc">形式・サイズ・容量・PDFを変える</small></div>
 
-  <div class="panel">
+  <div class="panel" id="imgSrcPanel">
     <div class="panel-label">01 — ファイル投入</div>
     <div id="dropzone">
       <span class="icon">⌘</span>
@@ -356,7 +427,7 @@
     <div class="note">背景の切り抜きはこの端末の中でAIが行います（画像は外に送られません）。初回だけAIのデータ（数十MB）を読み込むので少し時間がかかります。2回目からは速くなります。人物・物・動物など、主役がはっきりした写真ほどきれいに切り抜けます。</div>
   </div>
 
-  <div class="panel">
+  <div class="panel" id="imgRunPanel">
     <div class="panel-label">03 — 実行</div>
     <button class="btn big" id="runBtn" disabled>変換する</button>
     <div class="progress" id="progress"></div>
@@ -367,8 +438,94 @@
     </div>
   </div>
 
+  <!-- PDF整形タブ -->
+  <div id="tidyApp" hidden>
+    <div class="panel">
+      <div class="panel-label">01 — PDFを入れる</div>
+      <div class="pt-drop" id="tdDrop">
+        <span class="icon">⌘</span>
+        <div class="main">画面のどこにでもPDFをドロップできます／タップして選択</div>
+        <div class="hint">Chromeなどの印刷画面から「PDFに保存」したファイル向けです</div>
+      </div>
+      <input type="file" id="tdFile" accept=".pdf,application/pdf" hidden>
+      <div class="pt-status" id="tdStatus" hidden></div>
+    </div>
+
+    <div class="panel" id="tdOptPanel" hidden>
+      <div class="panel-label">02 — 整え方</div>
+      <div class="pt-opts">
+        <label class="pt-opt"><input type="checkbox" id="tdHf" checked><span>ヘッダー・フッターを除去<small>日付・時刻、URL、ページタイトル、「1/3」のようなページ番号を自動で見つけて取り除きます</small></span></label>
+        <label class="pt-opt"><input type="checkbox" id="tdThead" checked><span>2ページ目以降に繰り返される表見出しを除去<small>1ページ目と同じ位置・同じ文字の見出し行(例:「時 分」)だけを取り除きます</small></span></label>
+        <label class="pt-opt"><input type="checkbox" id="tdTrim" checked><span>左右の余白を詰める</span></label>
+      </div>
+      <div class="pt-sliders">
+        <div class="pt-slider"><label for="tdExtraTop">最初のページの上端を切る</label><div class="pt-srow"><input type="range" id="tdExtraTop" min="0" max="300" step="2" value="0"><span class="pt-v" id="tdExtraTopV">0 pt</span></div></div>
+        <div class="pt-slider"><label for="tdExtraBottom">最後のページの下端を切る</label><div class="pt-srow"><input type="range" id="tdExtraBottom" min="0" max="300" step="2" value="0"><span class="pt-v" id="tdExtraBottomV">0 pt</span></div></div>
+      </div>
+    </div>
+
+    <div class="panel" id="tdResultPanel" hidden>
+      <div class="panel-label">03 — 結果</div>
+      <ul class="pt-report" id="tdReport"></ul>
+      <div style="height:14px"></div>
+      <div class="pt-toolbar">
+        <button class="btn small secondary" id="tdMaskToggle">白塗りモード:オフ</button>
+        <button class="btn small secondary" id="tdMaskUndo" disabled>1つ戻す</button>
+        <button class="btn small secondary" id="tdMaskClear" disabled>白塗りを全解除</button>
+        <div class="note">「日付を変更」などページの途中にある操作部品は、白塗りモードをオンにしてプレビュー上をなぞると消せます(見えなくするだけで、PDF内の文字データは残ります)。</div>
+      </div>
+      <div id="tdPreview"></div>
+      <div class="actions">
+        <button class="btn" id="tdDl" disabled>整形したPDFをダウンロード</button>
+        <button class="btn secondary" id="tdClear">クリア</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PDF→Markdownタブ -->
+  <div id="mdApp" hidden>
+    <div class="panel">
+      <div class="panel-label">01 — PDFを入れる</div>
+      <div class="pt-drop" id="mdDrop">
+        <span class="icon">⌘</span>
+        <div class="main">画面のどこにでもPDFをドロップできます／タップして選択</div>
+        <div class="hint">文字が入っているPDF(Word・Chrome・Googleドキュメント等から書き出したもの)向けです。スキャン画像のPDFは読み取れません</div>
+      </div>
+      <input type="file" id="mdFile" accept=".pdf,application/pdf" hidden>
+      <div class="pt-status" id="mdStatus" hidden></div>
+    </div>
+
+    <div class="panel" id="mdOptPanel" hidden>
+      <div class="panel-label">02 — 変換のしかた</div>
+      <div class="pt-opts">
+        <label class="pt-opt"><input type="checkbox" id="mdHf" checked><span>ヘッダー・フッターを除去<small>日付・URL・ページ番号と、各ページに繰り返される見出し行を取り除きます</small></span></label>
+        <label class="pt-opt"><input type="checkbox" id="mdTable" checked><span>表をMarkdownの表にする<small>オフにすると、表の行はセルを空白でつないだ文章として出力します</small></span></label>
+        <label class="pt-opt"><input type="checkbox" id="mdBold" checked><span>太字の短い行も見出しにする<small>文字の大きさが本文と同じでも、太字で短い行を見出しとして扱います</small></span></label>
+        <label class="pt-opt"><input type="checkbox" id="mdBreak"><span>ページの境目に区切り線(---)を入れる</span></label>
+      </div>
+      <div class="note">オプションを変えると、下の欄は作り直されます(手直しは、オプションを決めてからにしてください)。</div>
+    </div>
+
+    <div class="panel" id="mdResultPanel" hidden>
+      <div class="panel-label">03 — 結果</div>
+      <div class="pt-stats" id="mdStats"></div>
+      <div class="pt-warn" id="mdWarn" hidden></div>
+      <textarea id="mdText" class="pt-text" spellcheck="false"></textarea>
+      <div class="actions">
+        <button class="btn" id="mdCopy">コピー</button>
+        <button class="btn" id="mdDl" disabled>.mdでダウンロード</button>
+        <button class="btn secondary" id="mdPvToggle">プレビュー:オフ</button>
+        <button class="btn secondary" id="mdClear">クリア</button>
+      </div>
+      <div class="pt-md-pv" id="mdPreview" hidden></div>
+      <div class="note">見出し・段落・箇条書き・表は、文字の大きさと位置から推定しています。結果は欄の中で直接手直しできます。</div>
+    </div>
+  </div>
+
   <footer>
-    画像はこのタブを閉じるまでブラウザのメモリ内にのみ保持されます。閉じると消えるので、必要な分は先にダウンロードしてください。<br>
+    画像・PDFはこのタブを閉じるまでブラウザのメモリ内にのみ保持されます。閉じると消えるので、必要な分は先にダウンロードしてください。<br>
+    PDF整形の「除去」「白塗り」は表示上で見えなくしているだけで、文字データはPDF内に残ります(機密情報を消す用途には使えません)。PDF→Markdownは文字の大きさと位置からの推定なので、手直しが必要になることがあります。スキャン画像のPDFは文字を読み取れません。<br>
+    PDF機能の部品(pdf.js・pdf-lib・marked)は、PDFタブを初めて使うときにインターネットから読み込みます。PDFそのものは送信されません。<br>
     背景の切り抜きには <a href="https://github.com/imgly/background-removal-js" target="_blank" rel="noopener">@imgly/background-removal</a>（AGPL-3.0）を使っています。
   </footer>
 </div>
@@ -425,16 +582,28 @@ function getLimitBytes(){
 }
 
 /* ---------- タブ ---------- */
+const MODE_INFO = {
+  convert: { name: '変換モード', desc: '形式・サイズ・容量・PDFを変える' },
+  bg: { name: '背景を消すモード', desc: '背景を透明にしたPNGを作る' },
+  tidy: { name: 'PDF整形モード', desc: 'ヘッダー・フッターや繰り返しの見出しを除き、1ページにつなぐ' },
+  md: { name: 'PDF→Markdownモード', desc: '文字入りPDFの見出し・段落・箇条書き・表をMarkdownにする' },
+};
 document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => {
     if (running || t.dataset.mode === mode) return;
     mode = t.dataset.mode;
     document.body.dataset.mode = mode;
-    $('modeName').textContent = mode === 'bg' ? '背景を消すモード' : '変換モード';
-    $('modeDesc').textContent = mode === 'bg' ? '背景を透明にしたPNGを作る' : '形式・サイズ・容量・PDFを変える';
+    $('modeName').textContent = MODE_INFO[mode].name;
+    $('modeDesc').textContent = MODE_INFO[mode].desc;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
+    const pdfTool = mode === 'tidy' || mode === 'md';
+    $('imgSrcPanel').hidden = pdfTool;
+    $('imgRunPanel').hidden = pdfTool;
     $('convertPanel').hidden = mode !== 'convert';
     $('bgPanel').hidden = mode !== 'bg';
+    $('tidyApp').hidden = mode !== 'tidy';
+    $('mdApp').hidden = mode !== 'md';
+    $('pageDropText').textContent = pdfTool ? 'ここにPDFをドロップ' : 'ここにドロップして追加（複数OK）';
     clearOutputs();
     updateRunBtn();
   });
@@ -485,8 +654,14 @@ fileInput.addEventListener('change', e => { handleFiles(e.target.files); fileInp
 
 function handleFiles(fileList){
   if (running) return;
-  const files = Array.from(fileList).filter(f => /^image\//.test(f.type) || isHeicFile(f));
-  if (files.length === 0) return;
+  // PDFタブ(整形・Markdown化)では、ドロップされたPDFをそちらの処理へ渡す
+  if (mode === 'tidy' || mode === 'md') { if (window.PDFTools) window.PDFTools.dropFiles(mode, fileList); return; }
+  const all = Array.from(fileList);
+  const files = all.filter(f => /^image\//.test(f.type) || isHeicFile(f));
+  if (files.length === 0) {
+    if (all.some(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')) progressEl.textContent = 'PDFは「PDF整形」「PDF→MD」タブで扱えます。';
+    return;
+  }
   clearOutputs();
   files.forEach(file => {
     const src = { id: Math.random().toString(36).slice(2), file, name: file.name, status: 'loading' };
@@ -937,6 +1112,1047 @@ clearBtn.addEventListener('click', () => {
 });
 
 updateRunBtn();
+</script>
+<script>
+/* ===== PDF整形・PDF→Markdown(画像変換とは独立した部分。名前がぶつからないよう関数の中に閉じ込めている) ===== */
+(function () {
+'use strict';
+/* ===== 共通部(ライブラリの読み込み・ヘッダー/フッター判定など) ===== */
+const $ = id => document.getElementById(id);
+
+const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js';
+const PDFJS_WORKER = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+const PDFLIB_URL = 'https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js';
+const MARKED_URL = 'https://cdn.jsdelivr.net/npm/marked@12.0.2/marked.min.js';
+
+// PDF機能の部品は、PDFタブを初めて使うときにだけ読み込む(画像変換の起動を重くしない)
+const scriptCache = {};
+function loadScript(src) {
+  if (!scriptCache[src]) {
+    scriptCache[src] = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = src;
+      s.onload = () => resolve();
+      s.onerror = () => { delete scriptCache[src]; s.remove(); reject(new Error('部品を読み込めませんでした。通信状況を確認して、もう一度お試しください')); };
+      document.head.appendChild(s);
+    });
+  }
+  return scriptCache[src];
+}
+async function ensurePdfjs() {
+  if (!window.pdfjsLib) await loadScript(PDFJS_URL);
+  pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER;
+}
+async function ensurePdfLib() {
+  if (!window.PDFLib) await loadScript(PDFLIB_URL);
+}
+let markedReady = false;
+async function ensureMarked() {
+  if (!window.marked) await loadScript(MARKED_URL);
+  if (!markedReady) {
+    // 本文中のHTMLタグはそのまま表示せず、文字として見せる
+    marked.use({ renderer: { html(h) { return escapeHtmlText(String(h && h.text !== undefined ? h.text : h)); } } });
+    markedReady = true;
+  }
+}
+function escapeHtmlText(s) {
+  return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function makeStatus(box) {
+  return function (msg, kind) {
+    box.hidden = !msg;
+    box.className = 'pt-status' + (kind === 'err' ? ' err' : '');
+    box.innerHTML = '';
+    if (kind === 'busy') { const s = document.createElement('span'); s.className = 'pt-spin'; box.appendChild(s); }
+    box.appendChild(document.createTextNode(msg || ''));
+  };
+}
+function isPdfFile(f) { return /\.pdf$/i.test(f.name) || f.type === 'application/pdf'; }
+
+/* ---------- ヘッダー/フッターの判定(PDF整形・Markdown化で共通) ---------- */
+const DATE_RE = /\d{1,4}[\/\-.]\d{1,2}[\/\-.]\d{1,4}/;
+const JDATE_RE = /\d{4}年\d{1,2}月\d{1,2}日/;
+const TIME_RE = /^\d{1,2}:\d{2}(:\d{2})?(\s?[AaPp]\.?[Mm]\.?)?$/;
+const URL_RE = /^(https?|file):\/\//i;
+
+// 日付・時刻・URL・「1/3」のどれかが見つかった帯だけを対象にし、同じ行にあるタイトルも一緒に除去する。
+// (本文の見出しがたまたまタイトルと同じ文字列でも、消してしまわないための条件)
+function pickHF(items, title, total) {
+  const strong = items.filter(it => isStrongHF(it.str, total));
+  if (!strong.length) return [];
+  return items.filter(it => isStrongHF(it.str, total) ||
+    (isTitleText(it.str, title) && strong.some(h => Math.abs(h.yBase - it.yBase) <= 10)));
+}
+function isStrongHF(s, total) {
+  if (URL_RE.test(s)) return true;
+  if (s.length <= 30 && (DATE_RE.test(s) || JDATE_RE.test(s) || TIME_RE.test(s))) return true;
+  const m = s.match(/^(\d+)\s*\/\s*(\d+)$/);
+  return !!(m && Number(m[2]) === total);
+}
+function isTitleText(s, title) {
+  if (!title) return false;
+  if (s === title || s.includes(title)) return true;
+  return s.length >= 2 && /[^\s|｜\-–—·・:：]/.test(s) && title.includes(s);
+}
+// pages: [{H, items:[{str(trim済み), x, yBase, yTop, yBot}]}]。各ページに topHits/botHits/hdrBottom/ftrTop を付ける
+function detectHF(pages, title) {
+  const total = pages.length;
+  for (const pg of pages) {
+    const band = Math.min(45, pg.H * 0.06);
+    const topItems = pg.items.filter(it => it.yBot < band);
+    const botItems = pg.items.filter(it => it.yTop > pg.H - band);
+    pg.topHits = pickHF(topItems, title, total);
+    pg.botHits = pickHF(botItems, title, total);
+    pg.hdrBottom = pg.topHits.length ? Math.max(...pg.topHits.map(i => i.yBot)) + 1 : 0;
+    pg.ftrTop = pg.botHits.length ? Math.min(...pg.botHits.map(i => i.yTop)) - 1 : pg.H;
+  }
+}
+
+
+const TidyTool = (function () {
+const SC = 1.5;            // 解析用の描画倍率
+const INK = 235;           // これより暗い画素を「インク」とみなす
+const MAX_OUT_H = 14000;   // 1ページあたりの高さ上限(pt)。超える場合は複数ページに分ける
+
+const el = {
+  drop: $('tdDrop'), file: $('tdFile'), status: $('tdStatus'),
+  optPanel: $('tdOptPanel'), resultPanel: $('tdResultPanel'),
+  hf: $('tdHf'), thead: $('tdThead'), trim: $('tdTrim'),
+  extraTop: $('tdExtraTop'), extraBottom: $('tdExtraBottom'),
+  extraTopV: $('tdExtraTopV'), extraBottomV: $('tdExtraBottomV'),
+  report: $('tdReport'), preview: $('tdPreview'),
+  maskToggle: $('tdMaskToggle'), maskUndo: $('tdMaskUndo'), maskClear: $('tdMaskClear'),
+  dl: $('tdDl'), clear: $('tdClear'),
+};
+
+const state = {
+  srcBytes: null, name: '', A: null,
+  outBytes: null, outPages: [],   // outPages: [{w,h}]
+  masks: [],                      // {page,x,y,w,h} (出力座標pt, 左上原点)
+  maskMode: false, layoutSig: '', busy: false, pending: false,
+};
+
+/* ---------- ファイル入力 ---------- */
+el.drop.addEventListener('click', () => el.file.click());
+el.file.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+const setStatus = makeStatus(el.status);
+
+async function loadFile(file) {
+  if (!/pdf$/i.test(file.name) && file.type !== 'application/pdf') { setStatus('PDFファイルを選んでください。', 'err'); return; }
+  resetResult();
+  setStatus('読み込み中…', 'busy');
+  try {
+    await ensurePdfjs(); await ensurePdfLib();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    state.srcBytes = bytes;
+    state.name = file.name.replace(/\.pdf$/i, '');
+    state.A = await analyzePdf(bytes);
+    setStatus('');
+    el.optPanel.hidden = false;
+    el.resultPanel.hidden = false;
+    await rebuild(true);
+  } catch (err) {
+    console.error(err);
+    setStatus('読み込みに失敗しました:' + (err && err.message ? err.message : '不明なエラー'), 'err');
+  }
+}
+
+function resetResult() {
+  state.srcBytes = null; state.A = null; state.outBytes = null; state.outPages = [];
+  state.masks = []; state.layoutSig = ''; state.maskMode = false;
+  el.optPanel.hidden = true; el.resultPanel.hidden = true;
+  el.preview.innerHTML = ''; el.report.innerHTML = '';
+  el.dl.disabled = true;
+  syncMaskButtons();
+}
+
+/* ---------- 解析 ---------- */
+async function analyzePdf(bytes) {
+  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+  let title = '';
+  try { const m = await pdf.getMetadata(); title = (m && m.info && m.info.Title) ? String(m.info.Title).trim() : ''; } catch (e) {}
+  const pages = [];
+  for (let n = 1; n <= pdf.numPages; n++) {
+    const page = await pdf.getPage(n);
+    if (page.rotate % 360 !== 0) throw new Error('回転が設定されたPDFには未対応です');
+    const vp = page.getViewport({ scale: 1 });
+    const rvp = page.getViewport({ scale: SC });
+    const tc = await page.getTextContent();
+    const items = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const p = pdfjsLib.Util.applyTransform([it.transform[4], it.transform[5]], vp.transform);
+      const h = Math.abs(it.height) || Math.abs(it.transform[3]) || 10;
+      items.push({ str: it.str.trim(), x: p[0], yBase: p[1], yTop: p[1] - h * 0.95, yBot: p[1] + h * 0.25 });
+    }
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.ceil(rvp.width); canvas.height = Math.ceil(rvp.height);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: rvp }).promise;
+    const d = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
+    const cw = canvas.width, ch = canvas.height;
+    const gray = new Uint8Array(cw * ch);
+    const rowInk = new Uint16Array(ch);
+    for (let y = 0, j = 0; y < ch; y++) {
+      let cnt = 0;
+      for (let x = 0; x < cw; x++, j++) {
+        const g = (d[j * 4] * 299 + d[j * 4 + 1] * 587 + d[j * 4 + 2] * 114) / 1000;
+        gray[j] = g; if (g < INK) cnt++;
+      }
+      rowInk[y] = cnt;
+    }
+    pages.push({ n, W: vp.width, H: vp.height, items, gray, rowInk, cw, ch });
+    page.cleanup();
+  }
+  await pdf.destroy();
+
+  detectHF(pages, title);
+  return { title, pages };
+}
+
+/* ---------- レイアウト計算 ---------- */
+function readOpts() {
+  return { hf: el.hf.checked, thead: el.thead.checked, trim: el.trim.checked,
+    extraTop: Number(el.extraTop.value), extraBottom: Number(el.extraBottom.value), pad: 3, padX: 10 };
+}
+
+function firstInkRow(pg, y0, y1) { for (let y = y0; y < y1; y++) if (pg.rowInk[y] > 0) return y; return -1; }
+function lastInkRow(pg, y0, y1) { for (let y = y1 - 1; y >= y0; y--) if (pg.rowInk[y] > 0) return y; return -1; }
+
+// 2ページ目以降の先頭にある「1ページ目と同じ見出し行」を探し、切り取る位置(pt)を返す
+function findRepeatedHeaderCut(p1, pg, cTop) {
+  const cand = pg.items.filter(it => it.yTop >= cTop - 4 && it.yTop <= cTop + 50).sort((a, b) => a.yBase - b.yBase);
+  if (!cand.length) return null;
+  const baseY = cand[0].yBase;
+  const line = cand.filter(it => Math.abs(it.yBase - baseY) <= 3);
+  if (line.some(it => /^[\d\s.,:\/\-]+$/.test(it.str))) return null;
+  // 1ページ目に、同じ文字が同じ位置で同じ行に並んでいるか
+  const anchors = p1.items.filter(a => a.str === line[0].str && Math.abs(a.x - line[0].x) <= 2.5);
+  const matched = anchors.some(a => line.every(it => p1.items.some(b => b.str === it.str && Math.abs(b.x - it.x) <= 2.5 && Math.abs((b.yBase - a.yBase) - (it.yBase - line[0].yBase)) <= 3)));
+  if (!matched) return null;
+  const textBottom = Math.max(...line.map(it => it.yBot));
+  // 見出し行の下の罫線(幅の大半を横切る線)を探す
+  const thr = pg.cw * 0.55;
+  const ys = Math.floor(textBottom * SC), ye = Math.min(pg.ch, Math.ceil((textBottom + 45) * SC));
+  let cutY = null;
+  for (let y = ys; y < ye; y++) {
+    if (pg.rowInk[y] >= thr) {
+      let e = y; while (e + 1 < pg.ch && pg.rowInk[e + 1] >= thr) e++;
+      cutY = (e + 1) / SC + 0.5; break;
+    }
+  }
+  if (cutY === null) cutY = textBottom + 2;
+  return { cut: cutY, text: line.sort((a, b) => a.x - b.x).map(it => it.str).join(' ') };
+}
+
+function computeLayout(A, o) {
+  const P = A.pages, last = P.length - 1;
+  const crops = [], removedHeads = [];
+  P.forEach((pg, i) => {
+    let top = o.hf ? pg.hdrBottom : 0;
+    let bottom = o.hf ? pg.ftrTop : pg.H;
+    if (i === 0) top += o.extraTop;
+    if (i === last) bottom -= o.extraBottom;
+    if (bottom <= top) return;
+    const y0 = Math.max(0, Math.floor(top * SC)), y1 = Math.min(pg.ch, Math.ceil(bottom * SC));
+    const first = firstInkRow(pg, y0, y1);
+    if (first < 0) return;                       // 空白ページ
+    const lastRow = lastInkRow(pg, y0, y1);
+    let cTop = Math.max(top, first / SC - o.pad);
+    let cBottom = Math.min(bottom, (lastRow + 1) / SC + o.pad);
+    if (o.thead && i > 0) {
+      const r = findRepeatedHeaderCut(P[0], pg, cTop + o.pad);
+      if (r && r.cut < cBottom - 5) {
+        const f2 = firstInkRow(pg, Math.ceil(r.cut * SC), y1);
+        if (f2 >= 0) { cTop = Math.max(cTop, f2 / SC - o.pad); removedHeads.push({ page: pg.n, text: r.text }); }
+      }
+    }
+    crops.push({ i, top: cTop, bottom: cBottom, L: 0, R: pg.W });
+  });
+  if (o.trim && crops.length) {
+    let L = Infinity, R = -Infinity;
+    for (const c of crops) {
+      const pg = P[c.i];
+      const ya = Math.floor(c.top * SC), yb = Math.min(pg.ch, Math.ceil(c.bottom * SC));
+      for (let y = ya; y < yb; y++) {
+        const base = y * pg.cw;
+        for (let x = 0; x < pg.cw; x++) if (pg.gray[base + x] < INK) { if (x < L) L = x; break; }
+        for (let x = pg.cw - 1; x >= 0; x--) if (pg.gray[base + x] < INK) { if (x > R) R = x; break; }
+      }
+    }
+    if (isFinite(L) && isFinite(R)) {
+      for (const c of crops) { const W = P[c.i].W; c.L = Math.max(0, L / SC - o.padX); c.R = Math.min(W, (R + 1) / SC + o.padX); }
+    }
+  }
+  // 1ページあたりの高さ上限で出力ページに分割
+  const outPages = []; let cur = null;
+  crops.forEach((c, k) => {
+    const h = c.bottom - c.top;
+    if (!cur || (cur.h + h > MAX_OUT_H && cur.items.length)) { cur = { items: [], h: 0, w: 0 }; outPages.push(cur); }
+    cur.items.push(k); cur.h += h; cur.w = Math.max(cur.w, c.R - c.L);
+  });
+  return { crops, outPages, removedHeads };
+}
+
+/* ---------- 出力PDFの生成 ---------- */
+async function buildPdf(layout) {
+  const { PDFDocument, rgb } = PDFLib;
+  const srcDoc = await PDFDocument.load(state.srcBytes, { ignoreEncryption: true });
+  const srcPages = srcDoc.getPages();
+  const out = await PDFDocument.create();
+  const boxes = layout.crops.map(c => {
+    const mb = srcPages[c.i].getMediaBox(), H = mb.height;
+    return { left: mb.x + c.L, right: mb.x + c.R, bottom: mb.y + H - c.bottom, top: mb.y + H - c.top };
+  });
+  const emb = await out.embedPages(layout.crops.map(c => srcPages[c.i]), boxes);
+  layout.outPages.forEach((op, pi) => {
+    const page = out.addPage([op.w, op.h]);
+    let y = op.h;
+    for (const k of op.items) {
+      const h = layout.crops[k].bottom - layout.crops[k].top;
+      y -= h;
+      page.drawPage(emb[k], { x: 0, y });
+    }
+    for (const m of state.masks) {
+      if (m.page !== pi) continue;
+      page.drawRectangle({ x: m.x, y: op.h - m.y - m.h, width: m.w, height: m.h, color: rgb(1, 1, 1) });
+    }
+  });
+  if (state.A.title) out.setTitle(state.A.title);
+  return out.save();
+}
+
+/* ---------- 再構築 ---------- */
+let rebuildTimer = null;
+function scheduleRebuild() { clearTimeout(rebuildTimer); rebuildTimer = setTimeout(() => rebuild(false), 120); }
+
+async function rebuild(first) {
+  if (!state.A) return;
+  if (state.busy) { state.pending = true; return; }
+  state.busy = true;
+  try {
+    const o = readOpts();
+    const sig = JSON.stringify([o.hf, o.thead, o.trim, o.extraTop, o.extraBottom]);
+    if (sig !== state.layoutSig) { state.masks = []; state.layoutSig = sig; }  // レイアウトが変わったら白塗りは解除
+    const layout = computeLayout(state.A, o);
+    if (!layout.crops.length) throw new Error('出力できる内容がありませんでした(設定を見直してください)');
+    state.outPages = layout.outPages.map(p => ({ w: p.w, h: p.h }));
+    state.outBytes = await buildPdf(layout);
+    renderReport(layout, o);
+    await renderPreview();
+    el.dl.disabled = false;
+    syncMaskButtons();
+  } catch (err) {
+    console.error(err);
+    setStatus('整形に失敗しました:' + (err && err.message ? err.message : '不明なエラー'), 'err');
+  } finally {
+    state.busy = false;
+    if (state.pending) { state.pending = false; rebuild(false); }
+  }
+}
+
+[el.hf, el.thead, el.trim].forEach(c => c.addEventListener('change', scheduleRebuild));
+el.extraTop.addEventListener('input', () => { el.extraTopV.textContent = el.extraTop.value + ' pt'; scheduleRebuild(); });
+el.extraBottom.addEventListener('input', () => { el.extraBottomV.textContent = el.extraBottom.value + ' pt'; scheduleRebuild(); });
+
+/* ---------- 結果表示 ---------- */
+function short(s, n) { return s.length > n ? s.slice(0, n) + '…' : s; }
+function addRow(tag, text, cls) {
+  const li = document.createElement('li');
+  const t = document.createElement('span'); t.className = 'tag'; t.textContent = tag;
+  const v = document.createElement('span'); v.className = 'val' + (cls ? ' ' + cls : ''); v.textContent = text;
+  li.append(t, v); el.report.appendChild(li);
+}
+// 連続するページ番号を「2〜69」のように短くまとめる
+function pageRanges(nums) {
+  const out = []; let i = 0;
+  while (i < nums.length) {
+    let j = i; while (j + 1 < nums.length && nums[j + 1] === nums[j] + 1) j++;
+    out.push(j - i >= 2 ? nums[i] + '〜' + nums[j] : nums.slice(i, j + 1).join('・'));
+    i = j + 1;
+  }
+  return out.join('・');
+}
+// 同じ行にある断片をx順につなげて1行の文字列にする
+function joinLines(hits) {
+  const rows = [];
+  [...hits].sort((a, b) => a.yBase - b.yBase).forEach(it => {
+    const r = rows.find(r => Math.abs(r.y - it.yBase) <= 6);
+    if (r) r.its.push(it); else rows.push({ y: it.yBase, its: [it] });
+  });
+  return rows.map(r => r.its.sort((a, b) => a.x - b.x).map(i => i.str).join(' '));
+}
+function renderReport(layout, o) {
+  el.report.innerHTML = '';
+  const P = state.A.pages;
+  if (!o.hf) addRow('ヘッダー/フッター', '除去しない設定です', 'none');
+  else {
+    const withHF = P.filter(pg => pg.topHits.length || pg.botHits.length);
+    if (!withHF.length) addRow('ヘッダー/フッター', '見つかりませんでした(そのまま残します)', 'none');
+    else {
+      const ex = withHF[0];
+      const lines = [...joinLines(ex.topHits), ...joinLines(ex.botHits)].slice(0, 4).map(t => '「' + short(t, 42) + '」');
+      addRow('ヘッダー/フッター', withHF.length + 'ページ分を除去(例:' + lines.join('') + ')', 'ok');
+    }
+  }
+  if (!o.thead) addRow('表見出しの繰り返し', '除去しない設定です', 'none');
+  else if (P.length < 2) addRow('表見出しの繰り返し', '1ページのみのため対象外です', 'none');
+  else if (!layout.removedHeads.length) addRow('表見出しの繰り返し', '見つかりませんでした(そのまま残します)', 'none');
+  else {
+    const texts = [...new Set(layout.removedHeads.map(r => r.text))];
+    addRow('表見出しの繰り返し', pageRanges(layout.removedHeads.map(r => r.page)) + 'ページ目の「' + texts.map(t => short(t, 24)).join('」「') + '」を除去', 'ok');
+  }
+  const op = state.outPages;
+  const sizeTxt = op.length > 2 ? '各 約' + Math.round(op[0].w) + '×' + Math.round(op[0].h) + ' pt' : op.map(p => Math.round(p.w) + '×' + Math.round(p.h) + ' pt').join(' / ');
+  addRow('出力', '元 ' + P.length + 'ページ → ' + op.length + 'ページ(' + sizeTxt + ')' + (op.length > 1 ? ' ※高さが大きいため複数ページに分けました' : ''));
+}
+
+/* ---------- プレビューと白塗り ---------- */
+async function renderPreview() {
+  const doc = await pdfjsLib.getDocument({ data: state.outBytes.slice(0) }).promise;
+  el.preview.innerHTML = '';
+  const dpr = window.devicePixelRatio || 1;
+  const cssW = Math.min(Math.max((el.preview.clientWidth || 640) - 24, 200), 880);
+  for (let n = 1; n <= doc.numPages; n++) {
+    const page = await doc.getPage(n);
+    const v1 = page.getViewport({ scale: 1 });
+    let sc = cssW / v1.width * dpr;
+    sc = Math.min(sc, 14000 / v1.height, 4);
+    const vp = page.getViewport({ scale: sc });
+    const wrap = document.createElement('div'); wrap.className = 'pt-pv';
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.floor(vp.width); canvas.height = Math.floor(vp.height);
+    const cssScale = sc / dpr;                         // 1pt あたりのCSS px
+    canvas.style.width = (v1.width * cssScale) + 'px';
+    canvas.style.height = (v1.height * cssScale) + 'px';
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: ctx, viewport: vp }).promise;
+    const ov = document.createElement('div'); ov.className = 'pt-ov' + (state.maskMode ? ' active' : '');
+    wrap.append(canvas, ov);
+    el.preview.appendChild(wrap);
+    state.masks.filter(m => m.page === n - 1).forEach(m => {
+      const d = document.createElement('div'); d.className = 'pt-mk';
+      d.style.cssText = `left:${m.x * cssScale}px;top:${m.y * cssScale}px;width:${m.w * cssScale}px;height:${m.h * cssScale}px`;
+      ov.appendChild(d);
+    });
+    attachMaskDrag(ov, n - 1, cssScale);
+  }
+  await doc.destroy();
+}
+
+function attachMaskDrag(ov, pageIdx, cssScale) {
+  let start = null, tmp = null;
+  ov.addEventListener('pointerdown', e => {
+    if (!state.maskMode) return;
+    const r = ov.getBoundingClientRect();
+    start = { x: e.clientX - r.left, y: e.clientY - r.top };
+    tmp = document.createElement('div'); tmp.className = 'pt-mk tmp'; ov.appendChild(tmp);
+    ov.setPointerCapture(e.pointerId); e.preventDefault();
+  });
+  ov.addEventListener('pointermove', e => {
+    if (!start) return;
+    const r = ov.getBoundingClientRect();
+    const x = Math.min(Math.max(e.clientX - r.left, 0), r.width), y = Math.min(Math.max(e.clientY - r.top, 0), r.height);
+    tmp.style.left = Math.min(start.x, x) + 'px'; tmp.style.top = Math.min(start.y, y) + 'px';
+    tmp.style.width = Math.abs(x - start.x) + 'px'; tmp.style.height = Math.abs(y - start.y) + 'px';
+  });
+  const finish = e => {
+    if (!start) return;
+    const r = ov.getBoundingClientRect();
+    const x = Math.min(Math.max(e.clientX - r.left, 0), r.width), y = Math.min(Math.max(e.clientY - r.top, 0), r.height);
+    const rect = { x: Math.min(start.x, x), y: Math.min(start.y, y), w: Math.abs(x - start.x), h: Math.abs(y - start.y) };
+    start = null; if (tmp) { tmp.remove(); tmp = null; }
+    if (rect.w < 4 || rect.h < 4) return;
+    addMask(pageIdx, rect.x / cssScale, rect.y / cssScale, rect.w / cssScale, rect.h / cssScale);
+  };
+  ov.addEventListener('pointerup', finish);
+  ov.addEventListener('pointercancel', () => { start = null; if (tmp) { tmp.remove(); tmp = null; } });
+}
+
+function addMask(page, x, y, w, h) { state.masks.push({ page, x, y, w, h }); rebuild(false); }
+function syncMaskButtons() {
+  el.maskToggle.textContent = '白塗りモード:' + (state.maskMode ? 'オン(プレビューをなぞる)' : 'オフ');
+  el.maskToggle.classList.toggle('on', state.maskMode);
+  el.maskUndo.disabled = !state.masks.length; el.maskClear.disabled = !state.masks.length;
+}
+el.maskToggle.addEventListener('click', () => {
+  state.maskMode = !state.maskMode;
+  el.preview.querySelectorAll('.pt-ov').forEach(o => o.classList.toggle('active', state.maskMode));
+  syncMaskButtons();
+});
+el.maskUndo.addEventListener('click', () => { state.masks.pop(); rebuild(false); });
+el.maskClear.addEventListener('click', () => { state.masks = []; rebuild(false); });
+
+/* ---------- ダウンロード / クリア ---------- */
+el.dl.addEventListener('click', () => {
+  if (!state.outBytes) return;
+  const blob = new Blob([state.outBytes], { type: 'application/pdf' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = state.name + '_整形.pdf';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+el.clear.addEventListener('click', () => { resetResult(); el.file.value = ''; setStatus(''); });
+
+return { load: loadFile, status: setStatus };
+
+})();
+
+const MdTool = (function () {
+/* ===== PDF → Markdown ===== */
+const el = {
+  drop: $('mdDrop'), file: $('mdFile'), status: $('mdStatus'),
+  optPanel: $('mdOptPanel'), resultPanel: $('mdResultPanel'),
+  hf: $('mdHf'), table: $('mdTable'), bold: $('mdBold'), brk: $('mdBreak'),
+  stats: $('mdStats'), warn: $('mdWarn'), text: $('mdText'),
+  copy: $('mdCopy'), dl: $('mdDl'), pvToggle: $('mdPvToggle'), preview: $('mdPreview'), clear: $('mdClear'),
+};
+const setStatus = makeStatus(el.status);
+const st = { doc: null, name: '', pvOn: false };
+
+const CJK_RE = /[⺀-鿿豈-﫿＀-￯]/;
+
+el.drop.addEventListener('click', () => el.file.click());
+el.file.addEventListener('change', e => { if (e.target.files[0]) loadFile(e.target.files[0]); });
+
+async function loadFile(file) {
+  if (!isPdfFile(file)) { setStatus('PDFファイルを選んでください。', 'err'); return; }
+  resetResult();
+  setStatus('読み込み中…', 'busy');
+  try {
+    await ensurePdfjs();
+    const bytes = new Uint8Array(await file.arrayBuffer());
+    st.name = file.name.replace(/\.pdf$/i, '');
+    st.doc = await extract(bytes, (n, total) => setStatus('文字を読み取り中… ' + n + '/' + total, 'busy'));
+    detectHF(st.doc.pages, st.doc.title);
+    setStatus('');
+    el.optPanel.hidden = false;
+    el.resultPanel.hidden = false;
+    render();
+  } catch (err) {
+    console.error(err);
+    const msg = err && err.name === 'PasswordException' ? 'パスワード付きのPDFには未対応です' : (err && err.message ? err.message : '不明なエラー');
+    setStatus('読み込みに失敗しました:' + msg, 'err');
+  }
+}
+
+function resetResult() {
+  st.doc = null;
+  el.optPanel.hidden = true; el.resultPanel.hidden = true;
+  el.text.value = ''; el.stats.textContent = ''; el.warn.hidden = true;
+  el.preview.innerHTML = '';
+  el.dl.disabled = true;
+}
+
+/* ---------- 文字の取り出し ---------- */
+// Chromeなどで作ったPDFでは「文」が康熙部首の「⽂」のように別の文字コードで入っていることがあるので、ふつうの漢字に直す
+const RADICAL_MAP = { '⺠': '民', '⻑': '長', '⻒': '長', '⺟': '母', '⻃': '西', '⻄': '西', '⻭': '歯', '⻯': '竜', '⻲': '亀', '⻨': '麦', '⻗': '雨', '⻝': '食' };
+function cleanText(s) {
+  return s.replace(/[\u2E80-\u2EFF\u2F00-\u2FDF\uF900-\uFAFF]/g, ch => RADICAL_MAP[ch] || ch.normalize('NFKC')).replace(/\u2027/g, '・');
+}
+async function extract(bytes, onProgress) {
+  const pdf = await pdfjsLib.getDocument({ data: bytes.slice(0) }).promise;
+  let title = '';
+  try { const m = await pdf.getMetadata(); title = (m && m.info && m.info.Title) ? String(m.info.Title).trim() : ''; } catch (e) {}
+  const pages = []; let chars = 0;
+  for (let n = 1; n <= pdf.numPages; n++) {
+    onProgress && onProgress(n, pdf.numPages);
+    const page = await pdf.getPage(n);
+    const vp = page.getViewport({ scale: 1 });
+    const tc = await page.getTextContent();
+    // 太字かどうかはフォント情報から調べる(読み込み後でないと分からないので一度解析する)
+    try { await page.getOperatorList(); } catch (e) {}
+    const boldOf = {};
+    for (const fn of Object.keys(tc.styles || {})) {
+      let b = false;
+      try {
+        const f = page.commonObjs.get(fn);
+        b = !!(f && (f.bold || f.black || /bold|black|heavy|semibold|demibold/i.test(f.name || '')));
+      } catch (e) {}
+      boldOf[fn] = b;
+    }
+    const items = [];
+    for (const it of tc.items) {
+      if (!it.str || !it.str.trim()) continue;
+      const t = it.transform;
+      if (Math.abs(t[1]) > Math.abs(t[0]) * 0.5) continue;           // 縦書き・回転した文字は対象外
+      const size = Math.hypot(t[2], t[3]) || Math.abs(it.height) || 10;
+      const p = pdfjsLib.Util.applyTransform([t[4], t[5]], vp.transform);
+      const raw = cleanText(it.str);
+      items.push({
+        str: raw.trim(), raw, x: p[0], y: p[1], w: it.width, size, bold: !!boldOf[it.fontName],
+        yBase: p[1], yTop: p[1] - size * 0.95, yBot: p[1] + size * 0.25,
+      });
+      chars += it.str.trim().length;
+    }
+    pages.push({ n, W: vp.width, H: vp.height, items });
+    page.cleanup();
+  }
+  await pdf.destroy();
+  return { title, pages, chars };
+}
+
+/* ---------- 行と「セル」の組み立て ---------- */
+function lastCh(s) { return s ? s[s.length - 1] : ''; }
+function joinText(a, b) {
+  if (!a) return b; if (!b) return a;
+  const la = lastCh(a), fb = b[0];
+  if (la === '-' && /[A-Za-z]/.test(a[a.length - 2] || '') && /[a-z]/.test(fb)) return a.slice(0, -1) + b;   // 英単語の行末ハイフン
+  if (CJK_RE.test(la) || CJK_RE.test(fb)) return a + b;
+  return a + ' ' + b;
+}
+
+function newCell(it) {
+  const n = it.str.length;
+  return { x0: it.x, x1: it.x + it.w, text: it.raw, sizeSum: it.size * n, n, boldN: it.bold ? n : 0 };
+}
+function addToCell(c, it, gap, sz) {
+  const t = it.raw;
+  const markerOnly = /^(\d{1,3}[.．)）]|\d{1,3}([.．]\d{1,3})+|[・•●○◦▪■□◆◇‣▶▷\uF000-\uF0FF])$/.test(c.text.trim());
+  const needSpace = gap > sz * 0.15 && !/\s$/.test(c.text) && !/^\s/.test(t) && (markerOnly || !(CJK_RE.test(lastCh(c.text)) || CJK_RE.test(t[0])));
+  c.text += (needSpace ? ' ' : '') + t;
+  c.x1 = Math.max(c.x1, it.x + it.w);
+  const n = it.str.length;
+  c.sizeSum += it.size * n; c.n += n; if (it.bold) c.boldN += n;
+}
+
+function buildLines(items, pi) {
+  const arr = items.slice().sort((a, b) => a.y - b.y || a.x - b.x);
+  const rows = [];
+  for (const it of arr) {
+    const r = rows[rows.length - 1];
+    if (r && Math.abs(it.y - r.y) <= Math.min(r.size, it.size) * 0.45) r.items.push(it);
+    else rows.push({ y: it.y, size: it.size, items: [it] });
+  }
+  const lines = [];
+  for (const r of rows) {
+    r.items.sort((a, b) => a.x - b.x);
+    const cells = []; let cur = null, prevSize = 0;
+    for (const it of r.items) {
+      if (!cur) { cur = newCell(it); cells.push(cur); prevSize = it.size; continue; }
+      const gap = it.x - cur.x1, sz = Math.max(prevSize, it.size);
+      if (gap > sz * 1.8) { cur = newCell(it); cells.push(cur); }
+      else addToCell(cur, it, gap, sz);
+      prevSize = it.size;
+    }
+    let n = 0, sizeSum = 0, boldN = 0;
+    cells.forEach(c => {
+      c.text = c.text.replace(/[ \t]+/g, ' ').trim();
+      c.size = c.sizeSum / c.n; c.bold = c.boldN / c.n >= 0.8;
+      n += c.n; sizeSum += c.sizeSum; boldN += c.boldN;
+    });
+    const live = cells.filter(c => c.text);
+    if (!live.length) continue;
+    lines.push({
+      pi, y: r.y, cells: live, x0: live[0].x0, x1: live[live.length - 1].x1,
+      size: sizeSum / n, bold: boldN / n >= 0.8, chars: n,
+      text: live.map(c => c.text).join(' '),
+    });
+  }
+  return lines;
+}
+
+/* ---------- ヘッダー・フッターの除去 ---------- */
+function isHF(pg, it) {
+  return pg.topHits.includes(it) || pg.botHits.includes(it) ||
+    (pg.hdrBottom > 0 && it.yBot <= pg.hdrBottom) || (pg.ftrTop < pg.H && it.yTop >= pg.ftrTop);
+}
+// ページ番号だけの行と、3ページ以上で同じ位置に繰り返される1セルの行(running header/footer)を除く
+function removeRepeated(pagesLines, pages) {
+  const band = pg => Math.max(60, pg.H * 0.08);
+  const bandOf = (pg, l) => l.y < band(pg) ? 'top' : (l.y > pg.H - band(pg) ? 'bot' : null);
+  const norm = t => t.replace(/\d+/g, '#').replace(/\s+/g, '');
+  const counts = new Map();
+  pagesLines.forEach((ls, i) => {
+    const seen = new Set();
+    ls.forEach(l => {
+      const b = bandOf(pages[i], l);
+      if (!b || l.cells.length !== 1) return;
+      const k = b + ':' + norm(l.text);
+      if (!seen.has(k)) { seen.add(k); counts.set(k, (counts.get(k) || 0) + 1); }
+    });
+  });
+  const need = Math.max(3, Math.ceil(pages.length * 0.6));
+  const PN = [/^[-–—‐\s]*\d{1,4}[-–—‐\s]*$/, /^(page|p\.?|ページ)\s*\d+(\s*(\/|／|of)\s*\d+)?$/i, /^\d+\s*[\/／]\s*\d+$/];
+  pagesLines.forEach((ls, i) => {
+    pagesLines[i] = ls.filter(l => {
+      const b = bandOf(pages[i], l);
+      if (!b) return true;
+      if (PN.some(re => re.test(l.text.trim()))) return false;
+      if (l.cells.length !== 1) return true;
+      return !(counts.get(b + ':' + norm(l.text)) >= need);
+    });
+  });
+}
+
+/* ---------- 表 ---------- */
+// 隣り合う複数セルの行が2行以上続いたところを表とみなす(間に1行だけの単独セル行が挟まっても可)
+function findTables(lines) {
+  const multi = lines.map(l => l.cells.length >= 2);
+  const near = (a, b) => (b.y - a.y) <= Math.max(a.size, b.size) * 3.2;
+  const aligns = (mid, a, b) => mid.cells.length === 1 &&
+    [a, b].some(nb => nb.cells.some(c => Math.abs(c.x0 - mid.x0) <= mid.size * 0.8));
+  const runs = []; let i = 0;
+  while (i < lines.length) {
+    if (!multi[i]) { i++; continue; }
+    let j = i;
+    while (j + 1 < lines.length) {
+      if (!near(lines[j], lines[j + 1])) break;
+      if (multi[j + 1]) { j++; continue; }
+      if (j + 2 < lines.length && multi[j + 2] && near(lines[j + 1], lines[j + 2]) && aligns(lines[j + 1], lines[j], lines[j + 2])) { j += 2; continue; }
+      break;
+    }
+    let nm = 0; for (let k = i; k <= j; k++) if (multi[k]) nm++;
+    if (nm >= 2) runs.push([i, j]);
+    i = j + 1;
+  }
+  return runs;
+}
+
+function buildTable(seg) {
+  const ivs = [];
+  seg.filter(l => l.cells.length >= 2).forEach(l => l.cells.forEach(c => ivs.push([c.x0, c.x1])));
+  ivs.sort((a, b) => a[0] - b[0]);
+  const cols = [];
+  for (const iv of ivs) {
+    const c = cols[cols.length - 1];
+    if (c && iv[0] <= c[1]) c[1] = Math.max(c[1], iv[1]); else cols.push([iv[0], iv[1]]);
+  }
+  // 見出しとデータで文字の寄せ方が違うと列が増えすぎるので、セル数がそろっている行が大半なら、その数に合わせる
+  const multi = seg.filter(l => l.cells.length >= 2);
+  const cnt = new Map(); multi.forEach(l => cnt.set(l.cells.length, (cnt.get(l.cells.length) || 0) + 1));
+  let modeN = 0, modeC = 0; cnt.forEach((c, n) => { if (c > modeC || (c === modeC && n > modeN)) { modeC = c; modeN = n; } });
+  let byIndex = false;
+  if (cols.length > modeN && modeC >= multi.length * 0.6) {
+    const mrows = multi.filter(l => l.cells.length === modeN);
+    cols.length = 0;
+    for (let i = 0; i < modeN; i++) cols.push([Math.min(...mrows.map(l => l.cells[i].x0)), Math.max(...mrows.map(l => l.cells[i].x1))]);
+    byIndex = true;
+  }
+  const ncols = cols.length;
+  const colOf = c => {
+    let best = 0, bo = -Infinity;
+    for (let i = 0; i < ncols; i++) {
+      const ov = Math.min(c.x1, cols[i][1]) - Math.max(c.x0, cols[i][0]);
+      if (ov > bo) { bo = ov; best = i; }
+    }
+    return best;
+  };
+  const rows = []; let prev = null;
+  for (const l of seg) {
+    const cells = new Array(ncols).fill('');
+    l.cells.forEach((c, ci) => { const i = (byIndex && l.cells.length === ncols) ? ci : colOf(c); cells[i] = cells[i] ? joinText(cells[i], c.text) : c.text; });
+    const dy = prev ? l.y - prev.y : 99;
+    if (rows.length && !cells[0] && dy <= l.size * 1.55) {          // セル内で折り返した続きの行
+      cells.forEach((t, i) => { if (t) rows[rows.length - 1][i] = joinText(rows[rows.length - 1][i], t); });
+    } else rows.push(cells);
+    prev = l;
+  }
+  return { type: 'table', rows, ncols };
+}
+
+/* ---------- Markdown用の文字の扱い ---------- */
+function esc(s) {
+  return s.replace(/\\/g, '\\\\')
+    .replace(/[*`]/g, '\\$&')
+    .replace(/(^|[\s(（「『])_|_(?=$|[\s)）」』.,;:!?。、])/g, m => m.replace('_', '\\_'))
+    .replace(/<(?=[A-Za-z\/!?])/g, '\\<');
+}
+// 行頭にあると意図しない書式になる記号を打ち消す
+function escStart(s) {
+  return s.replace(/^(#{1,6})(\s|$)/, '\\$1$2')
+    .replace(/^>/, '\\>')
+    .replace(/^([-+])(\s)/, '\\$1$2')
+    .replace(/^(\d+)([.)])(\s)/, '$1\\$2$3')
+    .replace(/^(-{3,}|={3,})\s*$/, '\\$1')
+    .replace(/^~{3,}/, m => '\\' + m);
+}
+function renderTable(tb) {
+  const cell = s => esc((s || '').replace(/\s+/g, ' ').trim()).replace(/\|/g, '\\|');
+  const line = r => '| ' + r.map(cell).join(' | ') + ' |';
+  const out = [line(tb.rows[0]), '| ' + tb.rows[0].map(() => '---').join(' | ') + ' |'];
+  for (let i = 1; i < tb.rows.length; i++) out.push(line(tb.rows[i]));
+  return out.join('\n');
+}
+function rowKey(r) { return r.join('|').replace(/\s+/g, ''); }
+
+function pct(arr, p) {
+  if (!arr.length) return null;
+  const a = arr.slice().sort((x, y) => x - y);
+  return a[Math.min(a.length - 1, Math.floor(a.length * p))];
+}
+function bodySizeOf(lines) {
+  const m = new Map();
+  lines.forEach(l => { const k = Math.round(l.size * 2) / 2; m.set(k, (m.get(k) || 0) + l.chars); });
+  let best = 0, bk = 12;
+  m.forEach((v, k) => { if (v > best) { best = v; bk = k; } });
+  return bk;
+}
+
+function parseListMarker(t) {
+  let m;
+  if ((m = t.match(/^([・•●○◦▪■□◆◇‣▶▷\uF000-\uF0FF])\s*(\S.*)$/))) return { ordered: false, text: m[2] };
+  if ((m = t.match(/^[-*–—]\s+(\S.*)$/))) return { ordered: false, text: m[1] };
+  if ((m = t.match(/^(\d{1,3})[.．](?![\d.．])\s*(\S.*)$/))) return { ordered: true, num: m[1], text: m[2] };
+  if ((m = t.match(/^(\d{1,3})[)）]\s*(\S.*)$/))) return { ordered: true, num: m[1], text: m[2] };
+  if ((m = t.match(/^([（(]\d{1,3}[）)]|[①-⑳⑴-⒇])\s*(\S.*)$/))) return { ordered: false, text: m[1] + ' ' + m[2] };
+  return null;
+}
+
+/* ---------- 本体:PDF → Markdown ---------- */
+function convert(doc, o) {
+  const stats = { h: 0, p: 0, li: 0, table: 0 };
+  const pagesLines = doc.pages.map((pg, pi) => {
+    const items = o.hf ? pg.items.filter(it => !isHF(pg, it)) : pg.items;
+    return buildLines(items, pi);
+  });
+  if (o.hf) removeRepeated(pagesLines, doc.pages);
+  const flat = pagesLines.flat();
+  if (!flat.length) return { md: '', stats };
+
+  const body = bodySizeOf(flat);
+  const runsAny = pagesLines.map(ls => findTables(ls));
+  const inRun = pagesLines.map((ls, pi) => { const s = new Set(); runsAny[pi].forEach(([a, b]) => { for (let k = a; k <= b; k++) s.add(k); }); return s; });
+
+  // 見出しの大きさ(本文より1.12倍以上大きい短い行の文字サイズを、大きい順に#の数へ)
+  const hs = new Map();
+  pagesLines.forEach((ls, pi) => ls.forEach((l, k) => {
+    if (inRun[pi].has(k)) return;
+    if (l.size / body >= 1.12 && l.text.length <= 100) { const key = Math.round(l.size * 2) / 2; hs.set(key, (hs.get(key) || 0) + 1); }
+  }));
+  const hsizes = [...hs.keys()].sort((a, b) => b - a);
+  const sizeLevel = sz => { const i = hsizes.indexOf(Math.round(sz * 2) / 2); return i < 0 ? 0 : Math.min(i + 1, 3); };
+  const boldLevel = Math.max(2, Math.min(hsizes.length + 1, 4));
+  let boldChars = 0, allChars = 0;
+  flat.forEach(l => { allChars += l.chars; if (l.bold) boldChars += l.chars; });
+  const boldRatioOk = allChars > 0 && boldChars / allChars < 0.4;   // 全体が太字の文書では、太字を手がかりにしない
+  const boldHeadingOk = o.bold && boldRatioOk;
+
+  // 行間の標準(段落の切れ目を判断する基準)
+  const ratios = [];
+  pagesLines.forEach((ls, pi) => {
+    for (let k = 1; k < ls.length; k++) {
+      if (inRun[pi].has(k) || inRun[pi].has(k - 1)) continue;
+      const a = ls[k - 1], b = ls[k];
+      if (Math.abs(a.size - b.size) > a.size * 0.1) continue;
+      const r = (b.y - a.y) / a.size;
+      if (r >= 0.9 && r <= 2.6) ratios.push(r);
+    }
+  });
+  const leading = ratios.length ? pct(ratios, 0.5) : 1.6;
+  const gapThr = Math.max(leading * 1.35, leading + 0.55);
+
+  // 各ページの左端・右端(行が右端まで届いているかで、折り返しか段落の終わりかを判断する)
+  const plainOf = (ls, pi) => ls.filter((l, k) => !inRun[pi].has(k) && l.cells.length === 1 && l.chars >= 12 && Math.abs(l.size - body) <= body * 0.2);
+  const gPlain = pagesLines.flatMap((ls, pi) => plainOf(ls, pi));
+  const gR = pct(gPlain.map(l => l.x1), 0.9), gL = pct(gPlain.map(l => l.x0), 0.1);
+  const margins = pagesLines.map((ls, pi) => {
+    const pl = plainOf(ls, pi);
+    const pg = doc.pages[pi];
+    if (pl.length < 4) return { R: gR != null ? gR : pg.W - 40, L: gL != null ? gL : 40 };
+    return { R: pct(pl.map(l => l.x1), 0.9), L: pct(pl.map(l => l.x0), 0.1) };
+  });
+
+  const headingLevel = l => {
+    const t = l.text;
+    if (t.length > 100) return 0;
+    if (l.size / body >= 1.12) { const lv = sizeLevel(l.size); if (lv) return lv; }
+    if (/^第[0-9０-９一二三四五六七八九十百千]+章/.test(t) && t.length <= 40 && !/。/.test(t)) return 2;
+    if (/^第[0-9０-９一二三四五六七八九十百千]+条/.test(t) && t.length <= 30 && !/。/.test(t)) return 3;
+    if (boldHeadingOk && l.bold && l.size / body < 1.12 && t.length <= 40 && !/[。．.、,]$/.test(t) && !parseListMarker(t)) return boldLevel;
+    return 0;
+  };
+  const TERM_RE = /[。．.!?！？」』）)”"]$/;
+  const shouldJoin = (para, line) => {
+    const prev = para.lastLine;
+    if (Math.abs(prev.size - line.size) > prev.size * 0.2) return false;
+    if (prev.bold !== line.bold) return false;
+    const sz = prev.size;
+    if (prev.pi === line.pi) {
+      if ((line.y - prev.y) > gapThr * sz) return false;
+    }
+    const short = margins[prev.pi].R - prev.x1;
+    const term = TERM_RE.test(prev.text);
+    if (short > 8 * sz) return false;
+    if (term && short > 1.2 * sz) return false;
+    if (term && line.x0 > margins[line.pi].L + 0.7 * sz) return false;      // 字下げで始まる=新しい段落
+    return true;
+  };
+  const listContinues = (li, line) => {
+    const prev = li.lastLine;
+    if (prev.pi !== line.pi) return false;
+    if (line.x0 <= li.x + 0.4 * li.size) return false;
+    if (Math.abs(prev.size - line.size) > prev.size * 0.2) return false;
+    return (line.y - prev.y) <= gapThr * prev.size;
+  };
+
+  const blocks = [];
+  let para = null, li = null, lastHead = null, stack = [];
+  const closeAll = () => { para = null; li = null; lastHead = null; stack = []; };
+  const listLevel = (x, sz) => {
+    const tol = 0.8 * sz;
+    while (stack.length && x < stack[stack.length - 1] - tol) stack.pop();
+    if (!stack.length || x > stack[stack.length - 1] + tol) stack.push(x);
+    return stack.length - 1;
+  };
+
+  pagesLines.forEach((ls, pi) => {
+    if (!ls.length) return;
+    if (o.brk && blocks.length) { blocks.push({ type: 'hr' }); closeAll(); }
+    const runStart = new Map(); runsAny[pi].forEach(r => runStart.set(r[0], r));
+    for (let k = 0; k < ls.length; k++) {
+      if (runStart.has(k)) {
+        const [a, b] = runStart.get(k);
+        const seg = ls.slice(a, b + 1);
+        if (!o.table) {
+          blocks.push({ type: 'lines', lines: seg.map(l => l.cells.map(c => c.text).join('　')) });
+        } else {
+          const tb = buildTable(seg);
+          tb.page = pi; tb.atTop = a === 0; tb.atBottom = b === ls.length - 1;
+          const last = blocks[blocks.length - 1];
+          if (last && last.type === 'table' && last.page === pi - 1 && last.atBottom && tb.atTop && last.ncols === tb.ncols) {
+            // ページをまたぐ表は1つにつなぎ、繰り返された見出し行は落とす
+            let rows = tb.rows;
+            if (rows.length && rowKey(rows[0]) === rowKey(last.rows[0])) rows = rows.slice(1);
+            last.rows = last.rows.concat(rows); last.page = pi; last.atBottom = tb.atBottom;
+          } else { blocks.push(tb); stats.table++; }
+        }
+        closeAll(); k = b; continue;
+      }
+      const line = ls[k], t = line.text;
+      const lv = headingLevel(line);
+      if (lv) {
+        if (lastHead && lastHead.pi === pi && lastHead.level === lv && (line.y - lastHead.line.y) <= line.size * 1.45 && Math.abs(line.size - lastHead.line.size) <= 1) {
+          lastHead.text = joinText(lastHead.text, t); lastHead.line = line;      // 折り返した見出しは1つにする
+        } else {
+          const b = { type: 'h', level: lv, text: t, pi, line }; blocks.push(b); stats.h++; lastHead = b;
+        }
+        para = null; li = null; stack = [];
+        continue;
+      }
+      lastHead = null;
+      const lm = parseListMarker(t);
+      if (lm) {
+        const b = { type: 'li', ordered: lm.ordered, num: lm.num, text: lm.text, x: line.x0, size: line.size, level: listLevel(line.x0, line.size), lastLine: line };
+        blocks.push(b); stats.li++; li = b; para = null;
+        continue;
+      }
+      if (li && listContinues(li, line)) { li.text = joinText(li.text, t); li.lastLine = line; continue; }
+      if (para && shouldJoin(para, line)) {
+        para.text = joinText(para.text, t); para.lastLine = line; para.allBold = para.allBold && line.bold;
+      } else {
+        para = { type: 'p', text: t, lastLine: line, allBold: line.bold }; blocks.push(para); stats.p++;
+        li = null; stack = [];
+      }
+    }
+  });
+
+  // 組み立て
+  const parts = [];
+  blocks.forEach((b, idx) => {
+    let s;
+    switch (b.type) {
+      case 'h': s = '#'.repeat(b.level) + ' ' + esc(b.text); break;
+      case 'p': s = (b.allBold && body && b.lastLine.size / body < 1.12 && boldRatioOk) ? '**' + esc(b.text) + '**' : escStart(esc(b.text)); break;
+      case 'li': s = '    '.repeat(b.level) + (b.ordered ? b.num + '. ' : '- ') + esc(b.text); break;
+      case 'table': s = renderTable(b); break;
+      case 'lines': s = b.lines.map(x => escStart(esc(x))).join('  \n'); break;
+      case 'hr': s = '---'; break;
+    }
+    const prev = blocks[idx - 1];
+    const sep = idx === 0 ? '' : (b.type === 'li' && prev.type === 'li' ? '\n' : '\n\n');
+    parts.push(sep + s);
+  });
+  return { md: parts.join('') + '\n', stats };
+}
+
+/* ---------- 画面 ---------- */
+function render() {
+  if (!st.doc) return;
+  const o = { hf: el.hf.checked, table: el.table.checked, bold: el.bold.checked, brk: el.brk.checked };
+  const pages = st.doc.pages.length;
+  const r = convert(st.doc, o);
+  el.text.value = r.md;
+  const s = r.stats;
+  el.stats.textContent = pages + 'ページ ・ 見出し ' + s.h + ' ・ 段落 ' + s.p + ' ・ 箇条書き ' + s.li + ' ・ 表 ' + s.table;
+  if (st.doc.chars === 0) {
+    el.warn.hidden = false;
+    el.warn.textContent = 'このPDFには文字データがありません。スキャンした画像だけのPDFと思われます。文字の読み取り(OCR)には未対応です。';
+  } else if (st.doc.chars < 10 * pages) {
+    el.warn.hidden = false;
+    el.warn.textContent = '文字データがほとんどありません。スキャンした画像のPDFで、一部だけ文字が入っている可能性があります(OCRには未対応です)。';
+  } else {
+    el.warn.hidden = true;
+  }
+  el.dl.disabled = !r.md.trim();
+  if (st.pvOn) renderPreview();
+}
+[el.hf, el.table, el.bold, el.brk].forEach(c => c.addEventListener('change', render));
+
+function sanitizeHtml(html) {
+  const d = new DOMParser().parseFromString(html, 'text/html');
+  d.querySelectorAll('script,style,iframe,object,embed,link,meta,base,form,img,svg,math').forEach(n => n.remove());
+  d.body.querySelectorAll('*').forEach(n => {
+    for (const a of Array.from(n.attributes)) {
+      const nm = a.name.toLowerCase();
+      if (nm.startsWith('on') || nm === 'srcdoc' || nm === 'style') n.removeAttribute(a.name);
+      else if ((nm === 'href' || nm === 'src' || nm === 'xlink:href') && /^\s*(javascript|data|vbscript):/i.test(a.value)) n.removeAttribute(a.name);
+    }
+    if (n.tagName === 'A') { n.setAttribute('target', '_blank'); n.setAttribute('rel', 'noopener noreferrer'); }
+  });
+  return d.body.innerHTML;
+}
+async function renderPreview() {
+  try { await ensureMarked(); } catch (e) { el.preview.textContent = 'プレビュー用の部品を読み込めませんでした。通信状況を確認してください。'; return; }
+  el.preview.innerHTML = sanitizeHtml(marked.parse(el.text.value));
+}
+let pvTimer = null;
+el.text.addEventListener('input', () => {
+  if (!st.pvOn) return;
+  clearTimeout(pvTimer); pvTimer = setTimeout(renderPreview, 200);
+});
+el.pvToggle.addEventListener('click', () => {
+  st.pvOn = !st.pvOn;
+  el.pvToggle.textContent = 'プレビュー:' + (st.pvOn ? 'オン' : 'オフ');
+  el.preview.hidden = !st.pvOn;
+  if (st.pvOn) renderPreview();
+});
+
+el.copy.addEventListener('click', async () => {
+  const v = el.text.value;
+  let ok = false;
+  try { await navigator.clipboard.writeText(v); ok = true; } catch (e) {}
+  if (!ok) { el.text.focus(); el.text.select(); try { ok = document.execCommand('copy'); } catch (e) {} }
+  const old = el.copy.textContent;
+  el.copy.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
+  setTimeout(() => { el.copy.textContent = old; }, 1600);
+});
+el.dl.addEventListener('click', () => {
+  const blob = new Blob([el.text.value], { type: 'text/markdown;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = (st.name || 'document') + '.md';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10000);
+});
+el.clear.addEventListener('click', () => { resetResult(); el.file.value = ''; setStatus(''); });
+
+return { load: loadFile, status: setStatus };
+
+})();
+
+window.PDFTools = {
+  dropFiles(mode, fileList) {
+    const tool = mode === 'tidy' ? TidyTool : MdTool;
+    const f = Array.from(fileList).find(isPdfFile);
+    if (!f) { tool.status('PDFファイルをドロップしてください。', 'err'); return; }
+    tool.load(f);
+  },
+};
+})();
 </script>
 </body>
 </html>
