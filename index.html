@@ -13,7 +13,8 @@
 <script src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&family=M+PLUS+Rounded+1c:wght@400;500;700;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="./line.css">
 <style>
   :root{
     --ink:#1c1b1a;
@@ -276,6 +277,16 @@
   body[data-mode="md"] .panel-label::before{background:#8a4a5e;}
   body[data-mode="md"] .btn:not(.secondary){background:#d99aae;}
 
+  /* ===== LINEスタンプタブ：LINEのグリーンで、ひと目で分かるようにする ===== */
+  body[data-mode="line"]{--accent:#06C755;}
+  .tab[data-mode="line"]{border-color:#06C755;color:#06C755;}
+  .tab[data-mode="line"] .tab-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#06C755;margin-right:6px;vertical-align:1px;}
+  .tab[data-mode="line"].active{background:#06C755;color:#fff;border-color:#06C755;}
+  .tab[data-mode="line"].active .tab-dot{background:#fff;}
+  .tab[data-mode="line"].active::after{color:#E6FFF0;}
+  body[data-mode="line"] .modebar{color:#fff;}
+  body[data-mode="line"] .modebar small{color:#E6FFF0;}
+
   .pt-drop{border:1.5px dashed #8f887a;border-radius:4px;padding:34px 16px;text-align:center;cursor:pointer;transition:border-color .15s,background .15s;}
   .pt-drop:hover{border-color:var(--amber-dim);background:#ffffff40;}
   .pt-drop .icon{font-size:26px;margin-bottom:10px;display:block;}
@@ -349,6 +360,7 @@
     <button class="tab" data-mode="bg" role="tab">背景を消す<small>透明なPNGにする</small></button>
     <button class="tab" data-mode="tidy" role="tab">PDF整形<small>余計な部分を除いて1ページに</small></button>
     <button class="tab" data-mode="md" role="tab">PDF→MD<small>Markdownに変換</small></button>
+    <button class="tab" data-mode="line" role="tab"><span class="tab-dot"></span>LINEスタンプ<small>サイズ・文字入れ・透過</small></button>
   </div>
 
   <div class="modebar" id="modebar"><span class="mode-icon" id="modeIcon">⇄</span><span id="modeName">変換モード</span><small id="modeDesc">形式・サイズ・容量・PDFを変える</small></div>
@@ -558,11 +570,220 @@
     </div>
   </div>
 
+  <!-- LINEスタンプタブ（旧 gazou-resize-tool を移植。処理は line.js / 見た目は line.css） -->
+  <div id="lineApp" hidden>
+  <div class="ls-header">
+    <div class="ls-logo"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M16 5C9.4 5 4 9.3 4 14.6c0 4.7 4.2 8.6 9.9 9.4.4.1.9.3 1 .6.1.3.1.7 0 1l-.2 1c-.1.3-.2 1.1 1 .6s6.6-3.9 9-6.7C26.4 18.6 28 16.7 28 14.6 28 9.3 22.6 5 16 5z" fill="#06C755"/><circle cx="11" cy="14.6" r="1.6" fill="#fff"/><circle cx="16" cy="14.6" r="1.6" fill="#fff"/><circle cx="21" cy="14.6" r="1.6" fill="#fff"/></svg></div>
+    <div>
+      <h2>LINEスタンプ画像</h2>
+      <p>入れる → 背景透過・文字入れ → サイズを選ぶ → まとめて書き出し</p>
+    </div>
+  </div>
+  <div class="ls-body">
+    <div class="panel">
+      <h2><span class="ls-step">1</span>画像を入れる（複数まとめてOK）</h2>
+      <p class="sub">PNG / JPG / HEIC 対応。画面のどこにドロップしてもOK。追加した画像はこのブラウザに保存され、次に開いたときも残ります</p>
+      <div class="drop" id="drop">
+        <div style="font-size:26px;">💬</div>
+        <p><strong>クリックして選択</strong>、またはここにドラッグ＆ドロップ</p>
+      </div>
+      <input type="file" id="lsFileInput" accept="image/*" multiple style="display:none;">
+      <div class="thumbs" id="thumbs"></div>
+      <div class="thumbs-bar" id="thumbsBar" style="display:none;">
+        <span id="thumbsCount"></span>
+        <span>
+          <button type="button" id="selAllBtn">全て選択</button>
+          <button type="button" id="selNoneBtn">選択解除</button>
+          <button type="button" id="clearAllBtn">アップロードした画像を全部消す</button>
+        </span>
+      </div>
+    </div>
+
+    <div class="te-overlay" id="teOverlay" style="display:none;">
+      <div class="te-box">
+        <div class="te-head">
+          <h3>画像を編集</h3>
+          <p class="sub" id="tePreviewLabel" style="margin:-6px 0 8px;"></p>
+          <div class="te-preview-container" id="tePreviewContainer">
+            <img id="tePreviewImg">
+            <div class="te-text-label" id="teTextLabel">文字</div>
+            <div class="te-tail" id="teTail"></div>
+          </div>
+          <p class="te-overflow-warning" id="teOverflowWarning" style="display:none;">⚠️ 文字が枠からはみ出しています。文字を短くするか、文字サイズ・横幅を小さくしてください</p>
+          <div class="te-preview-tools">
+            <div class="te-style-toggle" id="teBackdropToggle">
+              <button type="button" class="active" data-backdrop="checker">透明グリッド</button>
+              <button type="button" data-backdrop="light">トーク画面（明）</button>
+              <button type="button" data-backdrop="dark">トーク画面（暗）</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="te-section">
+          <h4>キャラクター</h4>
+          <div class="te-field">
+            <label>キャラクターの大きさ（ズーム）</label>
+            <input type="range" id="teZoom" min="100" max="150" value="100">
+            <span id="teZoomVal" style="font-size:11.5px; color:var(--ink-soft);">100%（そのまま・切れる心配なし）</span>
+          </div>
+          <div class="te-field">
+            <label>キャラクターの位置</label>
+            <div class="te-pos-row">
+              <div class="te-pos-col te-pos-h">
+                <span class="te-pos-tag">左右</span>
+                <input type="range" id="tePosX" min="-100" max="100" value="0">
+                <span id="tePosXVal" class="te-pos-val">中央</span>
+              </div>
+              <div class="te-pos-col te-pos-v">
+                <span class="te-pos-tag">上下</span>
+                <input type="range" id="tePosY" min="-100" max="100" value="0">
+                <span id="tePosYVal" class="te-pos-val">中央</span>
+              </div>
+            </div>
+          </div>
+          <div class="te-field">
+            <label>余白の色</label>
+            <div class="te-style-toggle" id="tePadToggle">
+              <button type="button" class="active" data-pad="transparent">透明</button>
+              <button type="button" data-pad="white">白</button>
+            </div>
+          </div>
+          <div class="te-field">
+            <div class="toggle-row" style="margin-bottom:0;">
+              <div class="meta">
+                <b>背景透過</b>
+                <span>この端末の中のAIで背景を消す（もともと透明な画像はそのまま）</span>
+              </div>
+              <label class="switch">
+                <input type="checkbox" id="teBgToggle" checked>
+                <span class="slider"></span>
+              </label>
+            </div>
+            <button type="button" class="te-bgpreview-btn" id="teBgPreviewBtn" style="margin-top:8px;">背景透過して確認</button>
+          </div>
+        </div>
+
+        <div class="te-section">
+          <h4>文字</h4>
+          <div class="te-field">
+            <label>テキスト</label>
+            <input type="text" id="teTextInput" placeholder="例：お疲れ様です">
+          </div>
+          <div class="te-field">
+            <label>文字サイズ</label>
+            <input type="range" id="teFontSize" min="5" max="30" value="12">
+          </div>
+          <div class="te-field">
+            <label>文字の横幅（縦のサイズは変わりません）</label>
+            <input type="range" id="teStretch" min="70" max="160" value="100">
+          </div>
+          <div class="te-field">
+            <label>色</label>
+            <div class="te-color-row" id="teColorRow">
+              <button type="button" class="te-swatch" data-color="#2E3A46" style="background:#2E3A46" title="こげ茶（推奨）"></button>
+              <button type="button" class="te-swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="白"></button>
+              <button type="button" class="te-swatch" data-color="#E8A33D" style="background:#E8A33D" title="金"></button>
+              <button type="button" class="te-swatch" data-color="#4E8FA1" style="background:#4E8FA1" title="青緑"></button>
+              <button type="button" class="te-swatch" data-color="#D24B5A" style="background:#D24B5A" title="赤"></button>
+              <label class="te-swatch te-swatch-custom" title="自由に選ぶ">
+                <input type="color" id="teColor" value="#2E3A46">
+                <span>＋</span>
+              </label>
+              <button type="button" class="te-reset" id="teColorReset" title="推奨の色に戻す">↺ 戻す</button>
+            </div>
+          </div>
+          <label class="te-checkbox" id="teOutlineRow"><input type="checkbox" id="teOutline" checked> 縁取り（アウトライン）をつける</label>
+          <div class="te-field">
+            <label>背景スタイル</label>
+            <div class="te-style-toggle" id="teStyleToggle">
+              <button type="button" class="active" data-style="outline">フチどり</button>
+              <button type="button" data-style="bubble">吹き出し（白背景）</button>
+            </div>
+          </div>
+          <div class="te-field" id="teTailRow" style="display:none;">
+            <label>吹き出しの向き（しっぽの方向）</label>
+            <div class="te-style-toggle" id="teTailToggle">
+              <button type="button" data-tail="none">なし</button>
+              <button type="button" class="active" data-tail="down">↓下</button>
+              <button type="button" data-tail="up">↑上</button>
+              <button type="button" data-tail="left">←左</button>
+              <button type="button" data-tail="right">→右</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="te-buttons-top" style="margin-bottom:8px;">
+          <button class="cancel" id="teDownloadBtn">このサイズで保存</button>
+          <button class="cancel" id="teCopyBtn">コピー</button>
+        </div>
+        <div class="te-buttons">
+          <button class="off" id="teRemoveBtn">文字を消す</button>
+          <button class="cancel" id="teCancelBtn">キャンセル</button>
+          <button class="save" id="teSaveBtn">保存</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="ls-step">2</span>出力するサイズを選ぶ</h2>
+      <p class="sub">ここで選んだサイズが、編集画面のプレビュー枠や「このサイズで保存」に使われます</p>
+      <div class="opts">
+        <label class="opt" data-key="stamp">
+          <input type="checkbox">
+          <div class="meta"><b>スタンプ画像</b><span>370×320px（内側10px余白を自動確保）</span></div>
+          <label class="opt-text-toggle" title="この出力に文字も入れる"><input type="checkbox" class="text-include" checked><span>文字</span></label>
+        </label>
+        <label class="opt" data-key="main">
+          <input type="checkbox">
+          <div class="meta"><b>メイン画像</b><span>240×240px</span></div>
+          <label class="opt-text-toggle" title="この出力に文字も入れる"><input type="checkbox" class="text-include"><span>文字</span></label>
+        </label>
+        <label class="opt" data-key="tab">
+          <input type="checkbox">
+          <div class="meta"><b>トークタブ画像</b><span>96×74px</span></div>
+          <label class="opt-text-toggle" title="この出力に文字も入れる"><input type="checkbox" class="text-include"><span>文字</span></label>
+        </label>
+      </div>
+
+      <p class="sub" style="margin-top:16px;">任意サイズ（カバー画像など）。幅と高さをpxで指定。余白は作らず、はみ出た部分は自動でトリミングして枠いっぱいに埋めます</p>
+      <div id="customList"></div>
+      <div class="custom-add">
+        <input type="text" id="customLabel" placeholder="名前（例: cover）" maxlength="20">
+        <input type="number" id="customW" placeholder="幅px" min="1">
+        <span class="x">×</span>
+        <input type="number" id="customH" placeholder="高さpx" min="1">
+        <label class="check-inline"><input type="checkbox" id="customIncludeText"> 文字も入れる</label>
+        <button id="customAddBtn" type="button">追加</button>
+      </div>
+      <div class="te-field" style="margin-top:10px;">
+        <label>安全マージン（円形アイコンなど、少し縮小して余白を作りたい場合）</label>
+        <input type="range" id="customMargin" min="0" max="30" value="0">
+        <span id="customMarginVal" style="font-size:11.5px; color:var(--ink-soft);">0%（縮小なし）</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2><span class="ls-step">3</span>書き出し</h2>
+      <p class="sub">ズーム・余白の色・背景透過は画像ごとに「Aa」の編集画面で設定します（サムネイルの編集ボタンから）</p>
+      <div class="ls-field">背景透過の仕上がり
+        <select id="lsBgModel">
+          <option value="isnet_quint8">速い（軽量AI）</option>
+          <option value="isnet_fp16">きれい（標準AI・やや遅い）</option>
+        </select>
+      </div>
+      <button class="runbtn" id="lsRunBtn" disabled>画像を追加してください</button>
+      <div class="status" id="status"></div>
+    </div>
+  </div>
+  <p class="ls-note">処理はすべてこの端末のブラウザ内で完結し、画像はどこにも送信されません。背景透過のAIデータは初回だけ読み込みます（数十MB）。</p>
+  </div>
+
   <footer>
     画像・PDFはこのタブを閉じるまでブラウザのメモリ内にのみ保持されます。閉じると消えるので、必要な分は先にダウンロードしてください。<br>
     PDF整形の「除去」「白塗り」は表示上で見えなくしているだけで、文字データはPDF内に残ります(機密情報を消す用途には使えません)。PDF→Markdownは文字の大きさと位置からの推定なので、手直しが必要になることがあります。スキャン画像のPDFは文字を読み取れません。<br>
     PDF機能の部品(pdf.js・pdf-lib・marked)は、PDFタブを初めて使うときにインターネットから読み込みます。PDFそのものは送信されません。<br>
-    背景の切り抜きには <a href="https://github.com/imgly/background-removal-js" target="_blank" rel="noopener">@imgly/background-removal</a>（AGPL-3.0）を使っています。
+    背景の切り抜きには <a href="https://github.com/imgly/background-removal-js" target="_blank" rel="noopener">@imgly/background-removal</a>（AGPL-3.0）を使っています。<br>
+    LINEスタンプタブの画像と設定は、このブラウザの中に保存され、次に開いたときも残ります（他の端末とは共有されません）。
   </footer>
 </div>
 
@@ -650,6 +871,7 @@ const MODE_INFO = {
   bg: { name: '背景を消すモード', desc: '背景を透明にしたPNGを作る', icon: '✂', short: '背景を消す（透過）' },
   tidy: { name: 'PDF整形モード', desc: 'ヘッダー・フッターや繰り返しの見出しを除き、1ページにつなぐ', icon: '▤', short: 'PDF整形' },
   md: { name: 'PDF→Markdownモード', desc: '文字入りPDFの見出し・段落・箇条書き・表をMarkdownにする', icon: '#', short: 'PDF→MD' },
+  line: { name: 'LINEスタンプモード', desc: 'スタンプ・メイン・トークタブ画像を作る（背景透過・文字入れ）', icon: '💬', short: 'LINEスタンプ' },
 };
 document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => switchMode(t.dataset.mode));
@@ -670,13 +892,17 @@ async function switchMode(next){
     $('modeDesc').textContent = MODE_INFO[mode].desc;
     document.querySelectorAll('.tab').forEach(x => x.classList.toggle('active', x === t));
     const pdfTool = mode === 'tidy' || mode === 'md';
-    $('imgSrcPanel').hidden = pdfTool;
-    $('imgRunPanel').hidden = pdfTool;
+    const ownApp = pdfTool || mode === 'line'; // 独自の画面を持つタブ
+    $('imgSrcPanel').hidden = ownApp;
+    $('imgRunPanel').hidden = ownApp;
     $('convertPanel').hidden = mode !== 'convert';
     $('bgPanel').hidden = mode !== 'bg';
     $('tidyApp').hidden = mode !== 'tidy';
     $('mdApp').hidden = mode !== 'md';
-    $('pageDropText').textContent = pdfTool ? 'ここにPDFをドロップ' : mode === 'bg' ? 'ドロップして【背景を消す】に追加' : 'ドロップして【変換】に追加';
+    $('lineApp').hidden = mode !== 'line';
+    $('pageDropText').textContent = pdfTool ? 'ここにPDFをドロップ' : mode === 'line' ? 'ドロップして【LINEスタンプ】に追加' : mode === 'bg' ? 'ドロップして【背景を消す】に追加' : 'ドロップして【変換】に追加';
+    // LINEスタンプは .../#line で直接開けるようにする
+    try { history.replaceState(null, '', mode === 'line' ? '#line' : location.pathname + location.search); } catch (e) {}
     $('modeIcon').textContent = MODE_INFO[mode].icon;
     $('dropMode').textContent = mode === 'bg' ? '入れた画像は「背景を消す（透過）」で処理されます' : '入れた画像は「変換」されます';
     $('runMode').textContent = MODE_INFO[mode].short;
@@ -736,6 +962,7 @@ function handleFiles(fileList){
   if (running) return;
   // PDFタブ(整形・Markdown化)では、ドロップされたPDFをそちらの処理へ渡す
   if (mode === 'tidy' || mode === 'md') { if (window.PDFTools) window.PDFTools.dropFiles(mode, fileList); return; }
+  if (mode === 'line') { if (window.LineStamp) window.LineStamp.handleFiles(fileList); return; }
   const all = Array.from(fileList);
   const files = all.filter(f => /^image\//.test(f.type) || isHeicFile(f));
   if (files.length === 0) {
@@ -2602,5 +2829,6 @@ window.PDFTools = {
 };
 })();
 </script>
+<script src="./line.js"></script>
 </body>
 </html>
