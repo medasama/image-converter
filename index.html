@@ -793,6 +793,7 @@ async function loadSource(src){
   try {
     src.canvas = await decodeToCanvas(src.file);
     src.thumbUrl = makeThumb(src.canvas, 'image/png');
+    src.hasAlpha = hasTransparency(src.canvas);
     src.status = 'ready';
   } catch (err) {
     src.status = 'error';
@@ -813,7 +814,7 @@ function renderSrc(src){
   const left = src.status === 'loading' ? '<div class="spin"></div>' : `<img class="thumb checker" src="${src.thumbUrl || ''}" alt="">`;
   const stat = src.status === 'loading' ? '読み込み中…'
     : src.status === 'error' ? 'エラー：' + escapeHtml(src.errMsg)
-    : `${src.canvas.width}×${src.canvas.height}px ・ ${fmtSize(src.file.size)}`;
+    : `${src.canvas.width}×${src.canvas.height}px ・ ${fmtSize(src.file.size)}${src.hasAlpha ? ' ・ もともと背景が透明' : ''}`;
   el.innerHTML = `
     ${left}
     <div class="meta">
@@ -899,6 +900,28 @@ function flattenOnWhite(canvas){
   ctx.drawImage(canvas, 0, 0);
   return c;
 }
+// もともと透明な部分がある画像か（Geminiなどの透過PNG）。縮小して、半分以上透けた点が1%を超えるかで見る
+function hasTransparency(canvas){
+  const t = resizeCanvasIfNeeded(canvas, 256);
+  const d = t.getContext('2d').getImageData(0, 0, t.width, t.height).data;
+  let n = 0;
+  for (let i = 3; i < d.length; i += 4) if (d[i] < 128) n++;
+  return n > (d.length / 4) * 0.01;
+}
+// AIが作った透明度を、元の画像に掛け合わせる（元から透明だったところは必ず透明のまま）
+function applyMask(orig, mask){
+  const w = orig.width, h = orig.height;
+  const m = document.createElement('canvas'); m.width = w; m.height = h;
+  m.getContext('2d').drawImage(mask, 0, 0, w, h);
+  const md = m.getContext('2d').getImageData(0, 0, w, h).data;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(orig, 0, 0);
+  const od = ctx.getImageData(0, 0, w, h);
+  for (let i = 3; i < od.data.length; i += 4) od.data[i] = Math.round(od.data[i] * md[i] / 255);
+  ctx.putImageData(od, 0, 0);
+  return c;
+}
 function makeThumb(canvas, type){
   const t = resizeCanvasIfNeeded(canvas, 120);
   return type === 'image/png' ? t.toDataURL('image/png') : flattenOnWhite(t).toDataURL('image/jpeg', 0.7);
@@ -979,10 +1002,19 @@ runBtn.addEventListener('click', async () => {
   const ready = sources.filter(s => s.status === 'ready');
   if (ready.length === 0 || running || saving) return;
   const d = describeRun(ready.length);
-  const ans = await showModal({ title: d.title, body: d.body,
-    buttons: [{ label: d.otherLabel, value: 'switch', secondary: true }, { label: 'やめる', value: false, secondary: true }, { label: d.ok, value: true }] });
+  const alphaCount = mode === 'bg' ? ready.filter(s => s.hasAlpha).length : 0;
+  let buttons = [{ label: d.otherLabel, value: 'switch', secondary: true }, { label: 'やめる', value: false, secondary: true }, { label: d.ok, value: true }];
+  let body = d.body;
+  if (alphaCount > 0){
+    // もともと透明な画像をAIに通すと、透明だった所が黒く残ることがあるので、そのまま出すのを勧める
+    body += `<p><b>${alphaCount}枚</b>は、もともと背景が透明な画像です（Geminiなどの透過PNG）。そのままでも背景は透けています。AIに通すと、透明だった部分の近くが消えすぎることがあります。</p>`;
+    buttons = [{ label: d.otherLabel, value: 'switch', secondary: true }, { label: 'やめる', value: false, secondary: true },
+      { label: '全部AIに通す', value: 'ai', secondary: true }, { label: '透明な画像はそのまま（おすすめ）', value: true }];
+  }
+  const ans = await showModal({ title: d.title, body, buttons });
   if (ans === 'switch') { await switchMode(d.other); return; }
-  if (ans !== true) return;
+  if (ans !== true && ans !== 'ai') return;
+  const keepTransparent = ans === true;
   const targets = sources.filter(s => s.status === 'ready');
   if (targets.length === 0 || running || saving) return;
   // 背景を消すタブは前の結果を残して積み上げる（失敗した行だけ片付ける。元画像は上の欄に残っているのでやり直せる）
@@ -991,7 +1023,7 @@ runBtn.addEventListener('click', async () => {
   updateRunBtn();
   updateOutActions();
   try {
-    if (mode === 'bg') await runBg(targets);
+    if (mode === 'bg') await runBg(targets, keepTransparent);
     else if (isMerge()) await runMergePdf(targets);
     else await runConvert(targets);
   } finally {
@@ -1111,14 +1143,17 @@ function loadBgLib(){
   return bgLibPromise;
 }
 
-async function runBg(targets){
-  progressEl.textContent = '背景切り抜きの準備をしています…';
+async function runBg(targets, keepTransparent){
+  const needAi = targets.some(s => !(keepTransparent && s.hasAlpha));
   let lib;
-  try {
-    lib = await loadBgLib();
-  } catch (err) {
-    progressEl.textContent = '背景切り抜きの準備に失敗しました。通信状況を確認して、もう一度お試しください。';
-    return;
+  if (needAi){
+    progressEl.textContent = '背景切り抜きの準備をしています…';
+    try {
+      lib = await loadBgLib();
+    } catch (err) {
+      progressEl.textContent = '背景切り抜きの準備に失敗しました。通信状況を確認して、もう一度お試しください。';
+      return;
+    }
   }
   for (let i = 0; i < targets.length; i++){
     const src = targets[i];
@@ -1128,8 +1163,19 @@ async function runBg(targets){
     out.hash = src.hash;
     try {
       const c = resizeCanvasIfNeeded(src.canvas, getMax(bgResizeSelect));
-      const input = await canvasToBlob(c, 'image/png');
-      const blob = await lib.removeBackground(input, {
+      if (keepTransparent && src.hasAlpha){
+        // もともと透明な画像は、AIに通さずそのまま透過PNGにする
+        const blob = await canvasToBlob(c, 'image/png');
+        finishOutput(out, blob, `${baseName(src.name)}_透過.png`, c, true, ['もともと透明なのでそのまま'], false);
+        sources = sources.filter(s => s !== src);
+        const el0 = $('src-' + src.id);
+        if (el0) el0.remove();
+        updateRunBtn();
+        continue;
+      }
+      // 透明な部分はAIに黒く見えてしまうので、白で埋めてから渡す
+      const input = await canvasToBlob(src.hasAlpha ? flattenOnWhite(c) : c, 'image/png');
+      const aiBlob = await lib.removeBackground(input, {
         model: bgModelSelect.value,
         output: { format: 'image/png' },
         progress: (key, current, total) => {
@@ -1141,16 +1187,12 @@ async function runBg(targets){
           }
         },
       });
-      const url = URL.createObjectURL(blob);
-      let resultCanvas;
-      try {
-        const img = await loadImageEl(url);
-        resultCanvas = document.createElement('canvas');
-        resultCanvas.width = img.naturalWidth; resultCanvas.height = img.naturalHeight;
-        resultCanvas.getContext('2d').drawImage(img, 0, 0);
-      } finally {
-        URL.revokeObjectURL(url);
-      }
+      const url = URL.createObjectURL(aiBlob);
+      let maskImg;
+      try { maskImg = await loadImageEl(url); } finally { URL.revokeObjectURL(url); }
+      // AIの透明度を元の画像に掛け合わせる（色は元の画像のまま、元から透明な所は透明のまま）
+      const resultCanvas = applyMask(c, maskImg);
+      const blob = await canvasToBlob(resultCanvas, 'image/png');
       finishOutput(out, blob, `${baseName(src.name)}_透過.png`, resultCanvas, true, [], false);
       // 終わった元画像は上の欄から外す（失敗したものは残してやり直せるようにする）
       sources = sources.filter(s => s !== src);
