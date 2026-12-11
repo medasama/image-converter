@@ -228,6 +228,24 @@
     font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:17px;
   }
   .modebar small{font-family:'IBM Plex Mono',monospace;font-weight:400;font-size:11.5px;color:#7a7364;}
+  /* スクロールしても「いまどのモードか」が見えるよう、上に固定して色で塗る */
+  .modebar{position:sticky;top:0;z-index:20;background:var(--accent);border-left-color:var(--ink);box-shadow:0 2px 8px rgba(0,0,0,.35);}
+  .modebar small{color:#3a3835;}
+  .modebar .mode-icon{font-size:22px;line-height:1;}
+  .drop-mode{display:inline-block;margin-top:8px;padding:3px 10px;border-radius:3px;background:var(--accent);color:var(--ink);font-size:12px;font-weight:700;}
+  .run-mode{font-size:12px;color:#7a7364;margin-bottom:8px;}
+  .run-mode b{background:var(--accent);color:var(--ink);padding:1px 8px;border-radius:3px;}
+  /* 確認・お知らせのポップアップ */
+  .modal-back{position:fixed;inset:0;z-index:100;background:rgba(28,27,26,.7);display:flex;align-items:center;justify-content:center;padding:16px;}
+  .modal{background:var(--paper);color:var(--ink);border-radius:6px;max-width:420px;width:100%;overflow:hidden;box-shadow:0 10px 30px rgba(0,0,0,.4);}
+  .modal-head{background:var(--accent);padding:12px 16px;font-family:'Space Grotesk',sans-serif;font-weight:700;font-size:16px;}
+  .modal-head.warn{background:#e8b04a;}
+  .modal-body{padding:14px 16px;font-size:13.5px;line-height:1.7;}
+  .modal-body ul{margin:6px 0 0;padding-left:1.3em;max-height:180px;overflow:auto;font-family:'IBM Plex Mono',monospace;font-size:12px;}
+  .modal-body .sub{font-size:12px;color:#7a7364;}
+  .modal-btns{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;padding:0 16px 14px;}
+  .modal-btns .btn{background:var(--accent);}
+  .modal-btns .btn.secondary{background:transparent;}
   body[data-mode="bg"] .panel{background-color:#e4eef0;}
   body[data-mode="bg"] .panel-label{color:#2f6b78;}
   body[data-mode="bg"] .panel-label::before{background:#2f6b78;}
@@ -333,7 +351,7 @@
     <button class="tab" data-mode="md" role="tab">PDF→MD<small>Markdownに変換</small></button>
   </div>
 
-  <div class="modebar" id="modebar"><span id="modeName">変換モード</span><small id="modeDesc">形式・サイズ・容量・PDFを変える</small></div>
+  <div class="modebar" id="modebar"><span class="mode-icon" id="modeIcon">⇄</span><span id="modeName">変換モード</span><small id="modeDesc">形式・サイズ・容量・PDFを変える</small></div>
 
   <div class="panel" id="imgSrcPanel">
     <div class="panel-label">01 — ファイル投入</div>
@@ -341,6 +359,7 @@
       <span class="icon">⌘</span>
       <div class="main">画面のどこにでもドロップできます（複数まとめてOK）／タップして選択</div>
       <div class="hint">HEIC / HEIF / JPEG / PNG / WebP / GIF、複数ファイル可</div>
+      <div class="drop-mode" id="dropMode">入れた画像は「変換」されます</div>
     </div>
     <input type="file" id="fileInput" accept=".heic,.heif,image/*" multiple>
     <div class="list" id="srcList"></div>
@@ -437,6 +456,7 @@
 
   <div class="panel" id="imgRunPanel">
     <div class="panel-label">03 — 実行</div>
+    <div class="run-mode">いまのモード：<b id="runMode">変換</b></div>
     <button class="btn big" id="runBtn" disabled>変換する</button>
     <div class="progress" id="progress"></div>
     <div class="list" id="outList"></div>
@@ -583,6 +603,31 @@ let saving = false;
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
+// 確認・お知らせのポップアップ。押したボタンのvalueを返す（外側タップ・Escは「閉じる」=false）
+let modalOpen = null;
+function showModal({ title, body, buttons, warn }){
+  if (modalOpen) modalOpen(false);
+  return new Promise(resolve => {
+    const back = document.createElement('div');
+    back.className = 'modal-back';
+    back.innerHTML = `<div class="modal" role="dialog" aria-modal="true"><div class="modal-head ${warn ? 'warn' : ''}">${escapeHtml(title)}</div><div class="modal-body">${body}</div><div class="modal-btns"></div></div>`;
+    const done = v => { document.removeEventListener('keydown', onKey); back.remove(); modalOpen = null; resolve(v); };
+    const onKey = e => { if (e.key === 'Escape') done(false); };
+    const box = back.querySelector('.modal-btns');
+    buttons.forEach(b => {
+      const el = document.createElement('button');
+      el.className = 'btn' + (b.secondary ? ' secondary' : '');
+      el.textContent = b.label;
+      el.addEventListener('click', () => done(b.value));
+      box.appendChild(el);
+    });
+    back.addEventListener('click', e => { if (e.target === back) done(false); });
+    document.addEventListener('keydown', onKey);
+    document.body.appendChild(back);
+    modalOpen = done;
+    box.lastElementChild.focus();
+  });
+}
 function isHeicFile(file){
   return /heic|heif/i.test(file.type) || /\.(heic|heif)$/i.test(file.name);
 }
@@ -601,17 +646,25 @@ function getLimitBytes(){
 
 /* ---------- タブ ---------- */
 const MODE_INFO = {
-  convert: { name: '変換モード', desc: '形式・サイズ・容量・PDFを変える' },
-  bg: { name: '背景を消すモード', desc: '背景を透明にしたPNGを作る' },
-  tidy: { name: 'PDF整形モード', desc: 'ヘッダー・フッターや繰り返しの見出しを除き、1ページにつなぐ' },
-  md: { name: 'PDF→Markdownモード', desc: '文字入りPDFの見出し・段落・箇条書き・表をMarkdownにする' },
+  convert: { name: '変換モード', desc: '形式・サイズ・容量・PDFを変える', icon: '⇄', short: '変換' },
+  bg: { name: '背景を消すモード', desc: '背景を透明にしたPNGを作る', icon: '✂', short: '背景を消す（透過）' },
+  tidy: { name: 'PDF整形モード', desc: 'ヘッダー・フッターや繰り返しの見出しを除き、1ページにつなぐ', icon: '▤', short: 'PDF整形' },
+  md: { name: 'PDF→Markdownモード', desc: '文字入りPDFの見出し・段落・箇条書き・表をMarkdownにする', icon: '#', short: 'PDF→MD' },
 };
 document.querySelectorAll('.tab').forEach(t => {
-  t.addEventListener('click', () => {
-    if (running || saving || t.dataset.mode === mode) return;
+  t.addEventListener('click', () => switchMode(t.dataset.mode));
+});
+async function switchMode(next){
+    const t = document.querySelector(`.tab[data-mode="${next}"]`);
+    if (running || saving || next === mode) return false;
     const unsaved = unsavedBgCount();
-    if (unsaved > 0 && !confirm(`保存していない透過画像が${unsaved}枚あります。タブを切り替えると消えます。切り替えますか？`)) return;
-    mode = t.dataset.mode;
+    if (unsaved > 0){
+      const ok = await showModal({ title: '保存していない透過画像があります', warn: true,
+        body: `<p>保存していない透過画像が<b>${unsaved}枚</b>あります。モードを切り替えると消えます。</p>`,
+        buttons: [{ label: 'やめる', value: false, secondary: true }, { label: '消して切り替える', value: true }] });
+      if (!ok) return false;
+    }
+    mode = next;
     document.body.dataset.mode = mode;
     $('modeName').textContent = MODE_INFO[mode].name;
     $('modeDesc').textContent = MODE_INFO[mode].desc;
@@ -623,11 +676,14 @@ document.querySelectorAll('.tab').forEach(t => {
     $('bgPanel').hidden = mode !== 'bg';
     $('tidyApp').hidden = mode !== 'tidy';
     $('mdApp').hidden = mode !== 'md';
-    $('pageDropText').textContent = pdfTool ? 'ここにPDFをドロップ' : 'ここにドロップして追加（複数OK）';
+    $('pageDropText').textContent = pdfTool ? 'ここにPDFをドロップ' : mode === 'bg' ? 'ドロップして【背景を消す】に追加' : 'ドロップして【変換】に追加';
+    $('modeIcon').textContent = MODE_INFO[mode].icon;
+    $('dropMode').textContent = mode === 'bg' ? '入れた画像は「背景を消す（透過）」で処理されます' : '入れた画像は「変換」されます';
+    $('runMode').textContent = MODE_INFO[mode].short;
     clearOutputs();
     updateRunBtn();
-  });
-});
+    return true;
+}
 
 /* ---------- 設定の表示切り替え ---------- */
 function updateFieldVisibility(){
@@ -722,10 +778,15 @@ async function addFiles(files){
       loadSource(src);
     });
   }
-  if (skipped.length > 0){
-    progressEl.textContent = `同じ画像がすでにあるので外しました：${skipped.join('、')}`;
-  }
   updateRunBtn();
+  if (skipped.length > 0){
+    progressEl.textContent = `同じ画像がすでにあるので${skipped.length}枚外しました。`;
+    const where = mode === 'bg' ? '上の欄・処理済み・保存済み' : '上の欄';
+    showModal({ title: `同じ画像を${skipped.length}枚外しました`, warn: true,
+      body: `<p>中身が全く同じ画像が${where}にあるため、次の${skipped.length}枚は追加しませんでした。</p><ul>${skipped.map(n => `<li>${escapeHtml(n)}</li>`).join('')}</ul>`
+        + (accepted.length ? `<p class="sub">ほかの${accepted.length}枚は追加しました。</p>` : ''),
+      buttons: [{ label: 'OK', value: true }] });
+  }
 }
 
 async function loadSource(src){
@@ -907,7 +968,21 @@ function buildPdf(pages){
 const PDF_OVERHEAD = 4 * 1024; // PDFの枠の分（1ページあたりの目安）
 
 /* ---------- 実行 ---------- */
+// 実行前に「何枚を、どのモードで処理するか」を確かめる。違うモードならその場で切り替えられる
+function describeRun(n){
+  if (mode === 'bg') return { title: `${n}枚の背景を消しますか？`, body: `<p><b>${n}枚</b>の背景を消して、<b>透明なPNG（透過）</b>にします。</p><p class="sub">変換（形式・サイズ・PDF）をしたかったときは、下のボタンで変換モードに切り替えられます。</p>`, ok: '背景を消す', other: 'convert', otherLabel: '変換モードに切り替える' };
+  const fmtName = fmtSelect.options[fmtSelect.selectedIndex].text;
+  const what = isMerge() ? `<b>1つのPDF</b>にまとめます` : `<b>${escapeHtml(fmtName)}</b>に変換します`;
+  return { title: `${n}枚を変換しますか？`, body: `<p><b>${n}枚</b>を${what}。</p><p class="sub">背景を消したかったときは、下のボタンで背景を消すモードに切り替えられます。</p>`, ok: '変換する', other: 'bg', otherLabel: '背景を消すモードに切り替える' };
+}
 runBtn.addEventListener('click', async () => {
+  const ready = sources.filter(s => s.status === 'ready');
+  if (ready.length === 0 || running || saving) return;
+  const d = describeRun(ready.length);
+  const ans = await showModal({ title: d.title, body: d.body,
+    buttons: [{ label: d.otherLabel, value: 'switch', secondary: true }, { label: 'やめる', value: false, secondary: true }, { label: d.ok, value: true }] });
+  if (ans === 'switch') { await switchMode(d.other); return; }
+  if (ans !== true) return;
   const targets = sources.filter(s => s.status === 'ready');
   if (targets.length === 0 || running || saving) return;
   // 背景を消すタブは前の結果を残して積み上げる（失敗した行だけ片付ける。元画像は上の欄に残っているのでやり直せる）
@@ -1180,10 +1255,15 @@ function removeErrorOutputs(){
   outputs = outputs.filter(o => o.status !== 'error');
 }
 
-clearBtn.addEventListener('click', () => {
+clearBtn.addEventListener('click', async () => {
   if (running || saving) return;
   const unsaved = unsavedBgCount();
-  if (unsaved > 0 && !confirm(`保存していない透過画像が${unsaved}枚あります。全部消しますか？`)) return;
+  if (unsaved > 0){
+    const ok = await showModal({ title: '保存していない透過画像があります', warn: true,
+      body: `<p>保存していない透過画像が<b>${unsaved}枚</b>あります。全部消しますか？</p>`,
+      buttons: [{ label: 'やめる', value: false, secondary: true }, { label: '全部消す', value: true }] });
+    if (!ok) return;
+  }
   clearOutputs();
   sources = [];
   srcList.innerHTML = '';
