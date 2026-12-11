@@ -686,13 +686,45 @@ function handleFiles(fileList){
     if (all.some(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')) progressEl.textContent = 'PDFは「PDF整形」「PDF→MD」タブで扱えます。';
     return;
   }
-  if (mode !== 'bg') clearOutputs();
-  files.forEach(file => {
-    const src = { id: Math.random().toString(36).slice(2), file, name: file.name, status: 'loading' };
-    sources.push(src);
-    renderSrc(src);
-    loadSource(src);
+  // 重複チェックは非同期なので、続けて投入されても順番に処理する
+  intakeChain = intakeChain.then(() => addFiles(files)).catch(() => {});
+}
+
+// ファイルの中身から指紋(SHA-256)を作る。中身が1バイトでも違えば別物になる
+async function fileHash(file){
+  if (!(window.crypto && crypto.subtle)) return null;
+  try {
+    const buf = await file.arrayBuffer();
+    const d = await crypto.subtle.digest('SHA-256', buf);
+    return Array.from(new Uint8Array(d), b => b.toString(16).padStart(2, '0')).join('');
+  } catch (e) { return null; }
+}
+let intakeChain = Promise.resolve();
+async function addFiles(files){
+  const hashes = await Promise.all(files.map(fileHash));
+  if (running) return;
+  // 比べる相手：上の入力欄にあるもの。背景を消すタブでは、処理済み(結果の一覧と保存済み)も含める
+  const known = new Set(sources.map(s => s.hash).filter(Boolean));
+  if (mode === 'bg') outputs.concat(savedOutputs).forEach(o => { if (o.hash) known.add(o.hash); });
+  const skipped = [], accepted = [];
+  files.forEach((file, i) => {
+    const h = hashes[i];
+    if (h && known.has(h)) { skipped.push(file.name); return; }
+    if (h) known.add(h); // 同じ回に同じものが2つ入っていても1つにする
+    accepted.push({ file, hash: h });
   });
+  if (accepted.length > 0){
+    if (mode !== 'bg') clearOutputs();
+    accepted.forEach(({ file, hash }) => {
+      const src = { id: Math.random().toString(36).slice(2), file, name: file.name, hash, status: 'loading' };
+      sources.push(src);
+      renderSrc(src);
+      loadSource(src);
+    });
+  }
+  if (skipped.length > 0){
+    progressEl.textContent = `同じ画像がすでにあるので外しました：${skipped.join('、')}`;
+  }
   updateRunBtn();
 }
 
@@ -1018,6 +1050,7 @@ async function runBg(targets){
     const label = `背景を消しています… (${i + 1}/${targets.length})`;
     progressEl.textContent = label;
     const out = addOutput(src.name);
+    out.hash = src.hash;
     try {
       const c = resizeCanvasIfNeeded(src.canvas, getMax(bgResizeSelect));
       const input = await canvasToBlob(c, 'image/png');
