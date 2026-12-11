@@ -205,6 +205,13 @@
   @keyframes spin{to{transform:rotate(360deg);}}
 
   .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
+  /* 背景を消すタブの保存まわり */
+  .save-dest{font-size:12px;color:#7a7364;margin-top:12px;}
+  .save-dest #saveDestName{color:var(--ink);font-family:'IBM Plex Mono',monospace;}
+  .linkbtn{background:none;border:none;padding:0 2px;color:var(--teal);text-decoration:underline;cursor:pointer;font-size:12px;}
+  .saved{margin-top:18px;border-top:1px dashed #c9c0ad;padding-top:12px;}
+  .saved summary{cursor:pointer;font-size:13px;font-weight:600;}
+  .saved .row{opacity:.85;}
   footer{margin-top:24px;font-size:11px;color:#7a7364;line-height:1.7;}
   footer a{color:#9a9384;}
   /* モード表示：どちらにいるかを色と帯で示す */
@@ -425,6 +432,7 @@
       </div>
     </div>
     <div class="note">背景の切り抜きはこの端末の中でAIが行います（画像は外に送られません）。初回だけAIのデータ（数十MB）を読み込むので少し時間がかかります。2回目からは速くなります。人物・物・動物など、主役がはっきりした写真ほどきれいに切り抜けます。</div>
+    <div class="note">終わった画像は上の欄から外れ、結果は下に積み上がります。「まとめて保存」で「日付_透過」フォルダにまとめて保存します（PCのChrome・Edgeは選んだ場所にフォルダを作り、それ以外はZIPにします）。保存したものは「保存済み」に移ります。</div>
   </div>
 
   <div class="panel" id="imgRunPanel">
@@ -432,10 +440,18 @@
     <button class="btn big" id="runBtn" disabled>変換する</button>
     <div class="progress" id="progress"></div>
     <div class="list" id="outList"></div>
+    <div class="save-dest" id="saveDest" hidden>保存先：<span id="saveDestName">まだ選んでいません（保存するときに選びます）</span> <button class="linkbtn" id="saveDestChange">変える</button></div>
     <div class="actions" id="outActions" hidden>
       <button class="btn" id="downloadAllBtn">すべてダウンロード</button>
+      <button class="btn" id="shareBtn" hidden>写真に保存</button>
       <button class="btn secondary" id="clearBtn">全部クリア</button>
     </div>
+    <details class="saved" id="savedBox" hidden>
+      <summary>保存済み（<span id="savedCount">0</span>枚）</summary>
+      <div class="note">保存し直したいときは、ここから1枚ずつ保存できます。このページを開いている間だけ残ります。</div>
+      <div class="list" id="savedList"></div>
+      <div class="actions"><button class="btn secondary" id="savedClearBtn">保存済みを全部消す</button></div>
+    </details>
   </div>
 
   <!-- PDF整形タブ -->
@@ -561,6 +577,8 @@ let mode = 'convert';
 let sources = []; // {id, file, name, status:'loading'|'ready'|'error', canvas, thumbUrl, errMsg}
 let outputs = []; // {id, name, outName, blob, blobUrl, thumbUrl, notes, warn}
 let running = false;
+let savedOutputs = []; // 背景を消すタブで保存が済んだ結果（このページを開いている間だけ残す）
+let saving = false;
 
 function escapeHtml(s){
   return String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -590,7 +608,9 @@ const MODE_INFO = {
 };
 document.querySelectorAll('.tab').forEach(t => {
   t.addEventListener('click', () => {
-    if (running || t.dataset.mode === mode) return;
+    if (running || saving || t.dataset.mode === mode) return;
+    const unsaved = unsavedBgCount();
+    if (unsaved > 0 && !confirm(`保存していない透過画像が${unsaved}枚あります。タブを切り替えると消えます。切り替えますか？`)) return;
     mode = t.dataset.mode;
     document.body.dataset.mode = mode;
     $('modeName').textContent = MODE_INFO[mode].name;
@@ -627,8 +647,12 @@ function updateFieldVisibility(){
     limitNote.hidden = true;
   }
 }
-[fmtSelect, pdfModeSelect, resizeSelect, sizeLimitSelect, customLimitInput, qualityInput, bgResizeSelect, bgModelSelect].forEach(el => {
+[fmtSelect, pdfModeSelect, resizeSelect, sizeLimitSelect, customLimitInput, qualityInput].forEach(el => {
   el.addEventListener('change', () => { updateFieldVisibility(); clearOutputs(); });
+});
+// 背景を消すタブは結果を積み上げるので、設定を変えても終わった結果は消さない
+[bgResizeSelect, bgModelSelect].forEach(el => {
+  el.addEventListener('change', () => { updateFieldVisibility(); });
 });
 qualityInput.addEventListener('input', () => {
   qualityVal.textContent = Math.round(qualityInput.value * 100) + '%';
@@ -662,7 +686,7 @@ function handleFiles(fileList){
     if (all.some(f => /\.pdf$/i.test(f.name) || f.type === 'application/pdf')) progressEl.textContent = 'PDFは「PDF整形」「PDF→MD」タブで扱えます。';
     return;
   }
-  clearOutputs();
+  if (mode !== 'bg') clearOutputs();
   files.forEach(file => {
     const src = { id: Math.random().toString(36).slice(2), file, name: file.name, status: 'loading' };
     sources.push(src);
@@ -709,7 +733,7 @@ function renderSrc(src){
     if (running) return;
     sources = sources.filter(s => s !== src);
     el.remove();
-    clearOutputs();
+    if (mode !== 'bg') clearOutputs();
     updateRunBtn();
   });
 }
@@ -717,7 +741,7 @@ function renderSrc(src){
 function updateRunBtn(){
   const ready = sources.filter(s => s.status === 'ready').length;
   const loading = sources.some(s => s.status === 'loading');
-  runBtn.disabled = running || loading || ready === 0;
+  runBtn.disabled = running || saving || loading || ready === 0;
   if (mode === 'bg') runBtn.textContent = ready > 0 ? `${ready}枚の背景を消す` : '背景を消す';
   else runBtn.textContent = ready > 0 ? `${ready}枚を変換する` : '変換する';
 }
@@ -853,10 +877,12 @@ const PDF_OVERHEAD = 4 * 1024; // PDFの枠の分（1ページあたりの目安
 /* ---------- 実行 ---------- */
 runBtn.addEventListener('click', async () => {
   const targets = sources.filter(s => s.status === 'ready');
-  if (targets.length === 0 || running) return;
-  clearOutputs();
+  if (targets.length === 0 || running || saving) return;
+  // 背景を消すタブは前の結果を残して積み上げる（失敗した行だけ片付ける。元画像は上の欄に残っているのでやり直せる）
+  if (mode === 'bg') removeErrorOutputs(); else clearOutputs();
   running = true;
   updateRunBtn();
+  updateOutActions();
   try {
     if (mode === 'bg') await runBg(targets);
     else if (isMerge()) await runMergePdf(targets);
@@ -864,10 +890,7 @@ runBtn.addEventListener('click', async () => {
   } finally {
     running = false;
     updateRunBtn();
-    const doneCount = outputs.filter(o => o.status === 'done').length;
-    outActions.hidden = outputs.length === 0;
-    downloadAllBtn.disabled = doneCount === 0;
-    downloadAllBtn.textContent = doneCount > 1 ? 'すべてダウンロード' : 'ダウンロード';
+    updateOutActions();
   }
 });
 
@@ -1021,6 +1044,11 @@ async function runBg(targets){
         URL.revokeObjectURL(url);
       }
       finishOutput(out, blob, `${baseName(src.name)}_透過.png`, resultCanvas, true, [], false);
+      // 終わった元画像は上の欄から外す（失敗したものは残してやり直せるようにする）
+      sources = sources.filter(s => s !== src);
+      const srcEl = $('src-' + src.id);
+      if (srcEl) srcEl.remove();
+      updateRunBtn();
     } catch (err) {
       failOutput(out, err);
     }
@@ -1077,7 +1105,11 @@ function renderOut(out){
     </div>
     <button class="dlbtn" ${out.status === 'done' ? '' : 'disabled'}>保存</button>
   `;
-  if (out.status === 'done') el.querySelector('.dlbtn').addEventListener('click', () => downloadOut(out));
+  if (out.status === 'done') el.querySelector('.dlbtn').addEventListener('click', () => {
+    downloadOut(out);
+    // 背景を消すタブでは、1枚ずつ保存したものも「保存済み」へ移す
+    if (mode === 'bg' && outputs.includes(out)) markSaved([out]);
+  });
 }
 
 function downloadOut(out){
@@ -1090,25 +1122,286 @@ function downloadOut(out){
   a.remove();
 }
 downloadAllBtn.addEventListener('click', () => {
+  if (mode === 'bg') { saveBgAll(); return; }
   outputs.filter(o => o.status === 'done').forEach((o, idx) => setTimeout(() => downloadOut(o), idx * 300));
 });
 
 // 設定・タブ・投入ファイルが変わったら、古い結果は消す（古い設定のまま保存しないように）
 function clearOutputs(){
-  if (running) return;
+  if (running || saving) return;
   outputs.forEach(o => { if (o.blobUrl) URL.revokeObjectURL(o.blobUrl); });
   outputs = [];
   outList.innerHTML = '';
-  outActions.hidden = true;
+  clearSaved();
   progressEl.textContent = '';
+  updateOutActions();
+}
+function clearSaved(){
+  savedOutputs.forEach(o => { if (o.blobUrl) URL.revokeObjectURL(o.blobUrl); });
+  savedOutputs = [];
+  savedList.innerHTML = '';
+  updateOutActions();
+}
+function removeErrorOutputs(){
+  outputs.filter(o => o.status === 'error').forEach(o => { const el = $('out-' + o.id); if (el) el.remove(); });
+  outputs = outputs.filter(o => o.status !== 'error');
 }
 
 clearBtn.addEventListener('click', () => {
-  if (running) return;
+  if (running || saving) return;
+  const unsaved = unsavedBgCount();
+  if (unsaved > 0 && !confirm(`保存していない透過画像が${unsaved}枚あります。全部消しますか？`)) return;
   clearOutputs();
   sources = [];
   srcList.innerHTML = '';
   updateRunBtn();
+});
+
+/* ---------- 背景を消すタブの保存（まとめて保存・写真に保存・保存済み） ---------- */
+const shareBtn = $('shareBtn');
+const saveDestEl = $('saveDest');
+const saveDestName = $('saveDestName');
+const savedBox = $('savedBox');
+const savedList = $('savedList');
+const savedCountEl = $('savedCount');
+const JSZIP_URL = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+
+function unsavedBgCount(){
+  return mode === 'bg' ? outputs.filter(o => o.status === 'done').length : 0;
+}
+// フォルダへ直接書き込めるか（PCのChrome・Edge）
+function hasDirPicker(){ return typeof window.showDirectoryPicker === 'function'; }
+// スマホ・タブレットか（WindowsのChromeも共有機能を持つので、端末の種類で判定する）
+function isMobile(){
+  if (navigator.userAgentData && navigator.userAgentData.mobile) return true;
+  return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+}
+function canShareFiles(){
+  if (!isMobile() || !navigator.canShare) return false;
+  try { return navigator.canShare({ files: [new File([new Blob(['x'])], 't.png', { type: 'image/png' })] }); } catch (e) { return false; }
+}
+const SHARE_OK = canShareFiles();
+
+function updateOutActions(){
+  const done = outputs.filter(o => o.status === 'done').length;
+  const busy = running || saving;
+  outActions.hidden = outputs.length === 0;
+  downloadAllBtn.disabled = done === 0 || busy;
+  clearBtn.disabled = busy;
+  if (mode === 'bg'){
+    downloadAllBtn.textContent = done > 0 ? `まとめて保存（${done}枚）` : 'まとめて保存';
+    shareBtn.hidden = !SHARE_OK;
+    shareBtn.disabled = done === 0 || busy;
+    saveDestEl.hidden = !hasDirPicker() || outputs.length === 0;
+  } else {
+    downloadAllBtn.textContent = done > 1 ? 'すべてダウンロード' : 'ダウンロード';
+    shareBtn.hidden = true;
+    saveDestEl.hidden = true;
+  }
+  savedCountEl.textContent = savedOutputs.length;
+  savedBox.hidden = !(mode === 'bg' && savedOutputs.length > 0);
+}
+
+// 保存が済んだ結果を、下の「保存済み」へ移す
+function markSaved(list){
+  list.forEach(o => {
+    outputs = outputs.filter(x => x !== o);
+    savedOutputs.push(o);
+    const el = $('out-' + o.id);
+    if (el) savedList.appendChild(el);
+  });
+  updateOutActions();
+}
+
+function pad2(n){ return String(n).padStart(2, '0'); }
+function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+// 同じ名前のファイルが重なったら _2, _3 … を付ける
+function uniqueNames(list){
+  const used = new Set();
+  return list.map(o => {
+    let n = o.outName;
+    if (used.has(n)){
+      const b = baseName(n), ext = n.slice(b.length);
+      let i = 2;
+      while (used.has(`${b}_${i}${ext}`)) i++;
+      n = `${b}_${i}${ext}`;
+    }
+    used.add(n);
+    return n;
+  });
+}
+
+// 保存先フォルダを覚えておくための小さなIndexedDB
+function idb(){
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('image-converter', 1);
+    req.onupgradeneeded = () => req.result.createObjectStore('kv');
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbGet(key){
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const r = db.transaction('kv').objectStore('kv').get(key);
+    r.onsuccess = () => resolve(r.result); r.onerror = () => reject(r.error);
+  });
+}
+async function idbSet(key, val){
+  const db = await idb();
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction('kv', 'readwrite');
+    if (val === undefined) tx.objectStore('kv').delete(key); else tx.objectStore('kv').put(val, key);
+    tx.oncomplete = () => resolve(); tx.onerror = () => reject(tx.error);
+  });
+}
+const SAVE_DIR_KEY = 'bgSaveDir';
+async function pickSaveDir(){
+  const h = await window.showDirectoryPicker({ id: 'bg-save', mode: 'readwrite', startIn: 'pictures' });
+  try { await idbSet(SAVE_DIR_KEY, h); } catch (e) {}
+  saveDestName.textContent = h.name;
+  return h;
+}
+async function getSaveDir(){
+  let h = null;
+  try { h = await idbGet(SAVE_DIR_KEY); } catch (e) {}
+  if (h){
+    let p = await h.queryPermission({ mode: 'readwrite' });
+    if (p !== 'granted') p = await h.requestPermission({ mode: 'readwrite' });
+    if (p === 'granted') return h;
+    // 許可が下りなかったときは覚えていた保存先を忘れて、選び直してもらう
+    try { await idbSet(SAVE_DIR_KEY, undefined); } catch (e) {}
+    saveDestName.textContent = 'まだ選んでいません（保存するときに選びます）';
+  }
+  try { return await pickSaveDir(); }
+  catch (e) {
+    if (e.name === 'AbortError') throw e;
+    throw new Error('もう一度「まとめて保存」を押して、保存先を選んでください');
+  }
+}
+// 「2026-12-11_透過」がすでにあれば _2, _3 … を付けて新しく作る
+async function makeUniqueDir(parent, base){
+  for (let i = 1; i < 1000; i++){
+    const name = i === 1 ? base : `${base}_${i}`;
+    try {
+      await parent.getDirectoryHandle(name);
+    } catch (e) {
+      if (e.name === 'NotFoundError') return parent.getDirectoryHandle(name, { create: true });
+      if (e.name === 'TypeMismatchError') continue; // 同じ名前のファイルがある
+      throw e;
+    }
+  }
+  throw new Error('フォルダ名を決められませんでした');
+}
+// ZIPは端末の中を見られないので、その日に何回保存したかを数えて番号を付ける
+function nextZipName(base){
+  const key = 'bgZipCount:' + base;
+  let n = 1;
+  try { n = (parseInt(localStorage.getItem(key), 10) || 0) + 1; localStorage.setItem(key, String(n)); } catch (e) {}
+  return n === 1 ? base : `${base}_${n}`;
+}
+let zipLibPromise = null;
+function loadJSZip(){
+  if (window.JSZip) return Promise.resolve();
+  if (!zipLibPromise){
+    zipLibPromise = new Promise((resolve, reject) => {
+      const s = document.createElement('script');
+      s.src = JSZIP_URL;
+      s.onload = () => resolve();
+      s.onerror = () => { zipLibPromise = null; s.remove(); reject(new Error('ZIPの部品を読み込めませんでした。通信状況を確認してください')); };
+      document.head.appendChild(s);
+    });
+  }
+  return zipLibPromise;
+}
+
+async function saveBgAll(){
+  const list = outputs.filter(o => o.status === 'done');
+  if (list.length === 0 || running || saving) return;
+  saving = true; updateOutActions(); updateRunBtn();
+  const base = `${todayStr()}_透過`;
+  const names = uniqueNames(list);
+  try {
+    if (hasDirPicker()){
+      // PCのChrome・Edge：選んだ場所に日付フォルダを作って直接書き込む
+      let parent;
+      try { parent = await getSaveDir(); }
+      catch (e) {
+        if (e.name === 'AbortError') { progressEl.textContent = '保存をやめました。'; return; }
+        throw e;
+      }
+      let dir;
+      try { dir = await makeUniqueDir(parent, base); }
+      catch (e) {
+        try { await idbSet(SAVE_DIR_KEY, undefined); } catch (e2) {}
+        saveDestName.textContent = 'まだ選んでいません（保存するときに選びます）';
+        throw new Error('保存先のフォルダが見つかりませんでした。もう一度「まとめて保存」を押して、保存先を選び直してください');
+      }
+      for (let i = 0; i < list.length; i++){
+        progressEl.textContent = `保存しています… (${i + 1}/${list.length})`;
+        const fh = await dir.getFileHandle(names[i], { create: true });
+        const w = await fh.createWritable();
+        await w.write(list[i].blob);
+        await w.close();
+      }
+      markSaved(list);
+      progressEl.textContent = `「${parent.name}/${dir.name}」に${list.length}枚保存しました。`;
+    } else {
+      // それ以外：日付フォルダを入れたZIPを1回で保存する
+      progressEl.textContent = 'ZIPにまとめています…';
+      await loadJSZip();
+      const dirName = nextZipName(base);
+      const zip = new JSZip();
+      const folder = zip.folder(dirName);
+      list.forEach((o, i) => folder.file(names[i], o.blob));
+      const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = `${dirName}.zip`;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 30000);
+      markSaved(list);
+      progressEl.textContent = `「${dirName}.zip」として${list.length}枚保存しました。`;
+    }
+  } catch (err) {
+    progressEl.textContent = '保存できませんでした：' + ((err && err.message) ? err.message : '原因不明のエラー');
+  } finally {
+    saving = false; updateOutActions(); updateRunBtn();
+  }
+}
+
+// スマホ：共有シートから「画像を保存」で写真アプリへまとめて入れる
+shareBtn.addEventListener('click', async () => {
+  const list = outputs.filter(o => o.status === 'done');
+  if (list.length === 0 || running || saving) return;
+  const names = uniqueNames(list);
+  const files = list.map((o, i) => new File([o.blob], names[i], { type: 'image/png' }));
+  saving = true; updateOutActions(); updateRunBtn();
+  try {
+    await navigator.share({ files });
+    markSaved(list);
+    progressEl.textContent = `${list.length}枚を共有しました。`;
+  } catch (err) {
+    progressEl.textContent = (err && err.name === 'AbortError') ? '共有をやめました。' : '共有できませんでした：' + ((err && err.message) || '');
+  } finally {
+    saving = false; updateOutActions(); updateRunBtn();
+  }
+});
+
+$('saveDestChange').addEventListener('click', async () => {
+  if (saving) return;
+  try { await pickSaveDir(); } catch (e) { /* 選ぶのをやめたときは何もしない */ }
+});
+$('savedClearBtn').addEventListener('click', () => { if (!saving) clearSaved(); });
+
+// 前回の保存先の名前を表示しておく
+if (hasDirPicker()){
+  idbGet(SAVE_DIR_KEY).then(h => { if (h) saveDestName.textContent = h.name; }).catch(() => {});
+}
+
+// 保存していない透過画像があるときは、閉じる・再読み込みの前に確認する
+window.addEventListener('beforeunload', e => {
+  if (unsavedBgCount() > 0){ e.preventDefault(); e.returnValue = ''; }
 });
 
 updateRunBtn();
