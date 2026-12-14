@@ -587,6 +587,7 @@
         <div style="font-size:26px;">💬</div>
         <p><strong>クリックして選択</strong>、またはここにドラッグ＆ドロップ</p>
       </div>
+      <button type="button" class="ls-paste-btn" id="lsPasteBtn">📋 コピーした画像を貼り付け（Ctrl+V でもOK）</button>
       <input type="file" id="lsFileInput" accept="image/*" multiple style="display:none;">
       <div class="thumbs" id="thumbs"></div>
       <div class="thumbs-bar" id="thumbsBar" style="display:none;">
@@ -606,6 +607,7 @@
           <p class="sub" id="tePreviewLabel" style="margin:-6px 0 8px;"></p>
           <div class="te-preview-container" id="tePreviewContainer">
             <img id="tePreviewImg">
+            <canvas class="te-text-canvas" id="teTextCanvas"></canvas>
             <div class="te-text-label" id="teTextLabel">文字</div>
             <div class="te-tail" id="teTail"></div>
           </div>
@@ -670,6 +672,10 @@
             <input type="text" id="teTextInput" placeholder="例：お疲れ様です">
           </div>
           <div class="te-field">
+            <label>スタイル（タップで選ぶ）</label>
+            <div class="ls-style-strip" id="teStyleStrip"></div>
+          </div>
+          <div class="te-field">
             <label>文字サイズ</label>
             <input type="range" id="teFontSize" min="5" max="30" value="12">
           </div>
@@ -677,22 +683,6 @@
             <label>文字の横幅（縦のサイズは変わりません）</label>
             <input type="range" id="teStretch" min="70" max="160" value="100">
           </div>
-          <div class="te-field">
-            <label>色</label>
-            <div class="te-color-row" id="teColorRow">
-              <button type="button" class="te-swatch" data-color="#2E3A46" style="background:#2E3A46" title="こげ茶（推奨）"></button>
-              <button type="button" class="te-swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="白"></button>
-              <button type="button" class="te-swatch" data-color="#E8A33D" style="background:#E8A33D" title="金"></button>
-              <button type="button" class="te-swatch" data-color="#4E8FA1" style="background:#4E8FA1" title="青緑"></button>
-              <button type="button" class="te-swatch" data-color="#D24B5A" style="background:#D24B5A" title="赤"></button>
-              <label class="te-swatch te-swatch-custom" title="自由に選ぶ">
-                <input type="color" id="teColor" value="#2E3A46">
-                <span>＋</span>
-              </label>
-              <button type="button" class="te-reset" id="teColorReset" title="推奨の色に戻す">↺ 戻す</button>
-            </div>
-          </div>
-          <label class="te-checkbox" id="teOutlineRow"><input type="checkbox" id="teOutline" checked> 縁取り（アウトライン）をつける</label>
           <div class="te-field">
             <label>背景スタイル</label>
             <div class="te-style-toggle" id="teStyleToggle">
@@ -710,6 +700,40 @@
               <button type="button" data-tail="right">→右</button>
             </div>
           </div>
+          <details class="ls-fine" id="teFine">
+            <summary>細かく調整（フォント・色・縁取り）</summary>
+            <div class="te-field">
+              <label>フォント</label>
+              <select id="teFont"></select>
+            </div>
+            <div class="te-field">
+              <label>色</label>
+              <div class="te-color-row" id="teColorRow">
+                <button type="button" class="te-swatch" data-color="#2E3A46" style="background:#2E3A46" title="こげ茶（推奨）"></button>
+                <button type="button" class="te-swatch" data-color="#FFFFFF" style="background:#FFFFFF" title="白"></button>
+                <button type="button" class="te-swatch" data-color="#E8A33D" style="background:#E8A33D" title="金"></button>
+                <button type="button" class="te-swatch" data-color="#4E8FA1" style="background:#4E8FA1" title="青緑"></button>
+                <button type="button" class="te-swatch" data-color="#D24B5A" style="background:#D24B5A" title="赤"></button>
+                <label class="te-swatch te-swatch-custom" title="自由に選ぶ">
+                  <input type="color" id="teColor" value="#2E3A46">
+                  <span>＋</span>
+                </label>
+                <button type="button" class="te-reset" id="teColorReset" title="推奨の色に戻す">↺ 戻す</button>
+              </div>
+            </div>
+            <label class="te-checkbox" id="teOutlineRow"><input type="checkbox" id="teOutline" checked> 縁取り（アウトライン）をつける</label>
+            <div class="te-row" id="teStrokeRow">
+              <div class="te-field">
+                <label>縁の色</label>
+                <input type="color" id="teStrokeColor" value="#ffffff" class="ls-color-input">
+              </div>
+              <div class="te-field">
+                <label>縁の太さ</label>
+                <input type="range" id="teStrokeW" min="4" max="22" value="11">
+              </div>
+            </div>
+          </details>
+          <button type="button" class="te-bgpreview-btn ls-apply-all" id="teApplyAll">この文字スタイルを全部の画像に使う</button>
         </div>
 
         <div class="te-buttons-top" style="margin-bottom:8px;">

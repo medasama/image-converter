@@ -93,7 +93,8 @@ function idbTx(mode, fn){
 
 // files[] の1要素を保存用レコードに変換
 const DEFAULT_EDIT_CFG = { zoomPct:100, offsetXPct:0, offsetYPct:0, padColor:'transparent', bgRemoval:true };
-const DEFAULT_TEXT_CFG = { enabled:false, text:'', xPct:50, yPct:85, fontPct:12, color:'#2E3A46', outline:true, bgStyle:'outline', tailDir:'down', stretchPct:100 };
+// style が null のときは「いつもの」（丸ゴシック極太＋自動の縁取り）。スタイルを選ぶと、フォント・塗り・縁・影・光彩をここに持つ
+const DEFAULT_TEXT_CFG = { enabled:false, text:'', xPct:50, yPct:85, fontPct:12, color:'#2E3A46', outline:true, bgStyle:'outline', tailDir:'down', stretchPct:100, style:null };
 
 function toRecord(f){
   return { id:f.id, name:f.file.name, blob:f.blob, textCfg:f.textCfg, editCfg:f.editCfg, addedAt:f.addedAt || Date.now() };
@@ -510,6 +511,13 @@ const tePreviewLabel = document.getElementById('tePreviewLabel');
 const teOverflowWarning = document.getElementById('teOverflowWarning');
 const teDownloadBtn = document.getElementById('teDownloadBtn');
 const teCopyBtn = document.getElementById('teCopyBtn');
+const teTextCanvas = document.getElementById('teTextCanvas');
+const teStyleStrip = document.getElementById('teStyleStrip');
+const teFont = document.getElementById('teFont');
+const teStrokeColor = document.getElementById('teStrokeColor');
+const teStrokeW = document.getElementById('teStrokeW');
+const teApplyAll = document.getElementById('teApplyAll');
+let teStyle = null; // 編集中の文字スタイル（null は「いつもの」）
 let tePadColor = 'transparent';
 
 // 編集画面プレビュー枠に使うサイズ（優先順位：スタンプ＞メイン＞トークタブ＞先頭の任意サイズ）
@@ -656,83 +664,61 @@ function outlineColorFor(hex){
   return luminance > 0.6 ? '#000000' : '#FFFFFF';
 }
 
+const lsMeasureCtx = document.createElement('canvas').getContext('2d');
+
+// 透明な「つかみ」の大きさ・位置を合わせ、文字そのものはキャンバスに描く（書き出しと同じ処理）
 function updateTeLabelStyle(){
-  const cfg = { text: teTextInput.value || '文字', fontPct: +teFontSize.value, color: teColor.value, outline: teOutline.checked, stretchPct: +teStretch.value };
-  teTextLabel.textContent = cfg.text;
-  // プレビュー枠の高さを基準にpxで指定する（書き出し時の (fontPct/100)*画像高さ と同じ考え方）。
-  // % 指定は親要素のフォントサイズ基準になってしまい、スライダーを動かしても数pxしか変わらない。
+  const cfg = collectTextCfgFromUI();
+  const shown = cfg.text || '文字';
+  teTextLabel.textContent = shown;
+  // プレビュー枠の高さを基準にpxで指定する（書き出し時の (fontPct/100)*画像高さ と同じ考え方）
   const baseH = tePreviewContainer.clientHeight || tePreviewContainer.getBoundingClientRect().height || 320;
   const fontPx = (cfg.fontPct / 100) * baseH;
+  const { family, weight } = lsFontOf(cfg);
   teTextLabel.style.fontSize = fontPx + 'px';
-  teTextLabel.style.color = cfg.color;
-  teTextLabel.style.fontFamily = "'M PLUS Rounded 1c', sans-serif";
-  teTextLabel.style.fontWeight = '800';
+  teTextLabel.style.fontFamily = `"${family}", sans-serif`;
+  teTextLabel.style.fontWeight = String(weight);
   teTextLabel.style.transform = `translate(-50%,-50%) scaleX(${cfg.stretchPct/100})`;
-  refreshSwatchActive();
   teTextLabel.classList.toggle('bubble', teBgStyle === 'bubble');
-  if(teBgStyle === 'bubble'){
-    teTextLabel.style.webkitTextStroke = '0px transparent';
-  }else if(cfg.outline){
-    const oc = outlineColorFor(cfg.color);
-    // 書き出し側の lineWidth = fontSize*0.22 に合わせて縁取りも文字サイズ連動にする
-    teTextLabel.style.webkitTextStroke = `${Math.max(1, fontPx * 0.22)}px ${oc}`;
-    teTextLabel.style.paintOrder = 'stroke fill';
-  }else{
-    teTextLabel.style.webkitTextStroke = '0px transparent';
-  }
+  const pad = lsTextPad(cfg, fontPx);
+  teTextLabel.style.padding = (teBgStyle === 'bubble') ? '' : `${Math.round(pad + 2)}px ${Math.round(pad + 4)}px`;
+  refreshSwatchActive();
+  refreshStripActive();
   updateTeTailPosition();
 
   // 文字が枠の横幅からはみ出していないかチェック（書き出し後に気づくのを防ぐ）
   if(teOverflowWarning){
     const isVisible = teTextLabel.style.display !== 'none' && teTextInput.value.trim();
     const containerW = tePreviewContainer.clientWidth || 0;
-    const displayedW = teTextLabel.offsetWidth * (cfg.stretchPct / 100);
-    teOverflowWarning.style.display = (isVisible && displayedW > containerW * 0.98) ? '' : 'none';
+    lsMeasureCtx.font = lsFontStr(cfg, fontPx);
+    const textW = lsMeasureCtx.measureText(shown).width * (cfg.stretchPct / 100);
+    const totalW = textW + (teBgStyle === 'bubble' ? fontPx * 0.8 : pad * 2);
+    teOverflowWarning.style.display = (isVisible && totalW > containerW * 0.98) ? '' : 'none';
   }
 }
 
+function drawPreviewText(){
+  const W = tePreviewContainer.clientWidth, H = tePreviewContainer.clientHeight;
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  const pw = Math.max(1, Math.round(W * dpr)), ph = Math.max(1, Math.round(H * dpr));
+  if(teTextCanvas.width !== pw || teTextCanvas.height !== ph){ teTextCanvas.width = pw; teTextCanvas.height = ph; }
+  const ctx = teTextCanvas.getContext('2d');
+  ctx.clearRect(0, 0, pw, ph);
+  if(teOverlay.style.display === 'none' || !getPreviewIncludesText()) return;
+  const cfg = collectTextCfgFromUI();
+  const empty = !cfg.text.trim();
+  if(empty) cfg.text = '文字';
+  ctx.save();
+  if(empty) ctx.globalAlpha = 0.45;
+  drawTextOnCanvas(ctx, pw, ph, cfg);
+  ctx.restore();
+}
+
+// 吹き出しのしっぽもキャンバス側で描くので、HTMLのしっぽは使わない
 function updateTeTailPosition(){
   const tail = document.getElementById('teTail');
-  if(teBgStyle !== 'bubble' || teTailDir === 'none'){
-    tail.style.display = 'none';
-    return;
-  }
-  tail.style.display = 'block';
-  // teTextLabel は transform: translate(-50%,-50%) scaleX(..) で中心配置されているので、
-  // 実際の描画サイズ(offsetWidth/Height)を基準にラベル中心からのオフセットで配置する
-  const w = teTextLabel.offsetWidth;
-  const h = teTextLabel.offsetHeight;
-  const stretch = (+teStretch.value)/100;
-  const dispW = w * stretch;
-  const left = teTextLabel.style.left;
-  const top = teTextLabel.style.top;
-  const size = Math.max(8, Math.min(h, dispW) * 0.32);
-
-  tail.style.left = left;
-  tail.style.top = top;
-  tail.style.borderStyle = 'solid';
-
-  if(teTailDir === 'down'){
-    tail.style.marginLeft = -size + 'px';
-    tail.style.marginTop = (h/2 - 1) + 'px';
-    tail.style.borderWidth = `${size}px ${size}px 0 ${size}px`;
-    tail.style.borderColor = '#fff transparent transparent transparent';
-  }else if(teTailDir === 'up'){
-    tail.style.marginLeft = -size + 'px';
-    tail.style.marginTop = -(h/2 - 1 + size) + 'px';
-    tail.style.borderWidth = `0 ${size}px ${size}px ${size}px`;
-    tail.style.borderColor = 'transparent transparent #fff transparent';
-  }else if(teTailDir === 'left'){
-    tail.style.marginLeft = -(dispW/2 - 1 + size) + 'px';
-    tail.style.marginTop = -size + 'px';
-    tail.style.borderWidth = `${size}px ${size}px ${size}px 0`;
-    tail.style.borderColor = 'transparent #fff transparent transparent';
-  }else if(teTailDir === 'right'){
-    tail.style.marginLeft = (dispW/2 - 1) + 'px';
-    tail.style.marginTop = -size + 'px';
-    tail.style.borderWidth = `${size}px 0 ${size}px ${size}px`;
-    tail.style.borderColor = 'transparent transparent transparent #fff';
-  }
+  if(tail) tail.style.display = 'none';
+  drawPreviewText();
 }
 
 function openTextEditor(fileId){
@@ -761,6 +747,8 @@ function openTextEditor(fileId){
   teFontSize.value = f.textCfg.fontPct || 12;
   teColor.value = f.textCfg.color || TE_DEFAULT_COLOR;
   teOutline.checked = f.textCfg.outline !== false;
+  teStyle = f.textCfg.style ? lsClone(f.textCfg.style) : null;
+  syncFineUI();
   teStretch.value = f.textCfg.stretchPct || 100;
   teBgStyle = f.textCfg.bgStyle || 'outline';
   teTailDir = f.textCfg.tailDir || 'down';
@@ -775,6 +763,9 @@ function openTextEditor(fileId){
   teBox.scrollTop = 0;
   applyPreviewFrame();
   updateTeLabelStyle();
+  drawStripSamples();
+  preloadStripFonts();
+  ensureTextFont({ style: teStyle }, teTextInput.value).then(()=>{ if(teCurrentFileId === fileId) updateTeLabelStyle(); });
 }
 
 [teTextInput, teFontSize, teColor, teOutline, teStretch].forEach(el=>{
@@ -799,12 +790,304 @@ function refreshSwatchActive(){
 }
 function setTeColor(hex){
   teColor.value = hex;
+  if(teStyle) teStyle.fill = { type:'solid', color: hex, color2: teStyle.fill.color2 };
   updateTeLabelStyle();
 }
 teColorRow.querySelectorAll('.te-swatch[data-color]').forEach(sw=>{
   sw.addEventListener('click', ()=> setTeColor(sw.dataset.color));
 });
 teColorReset.addEventListener('click', ()=> setTeColor(TE_DEFAULT_COLOR));
+
+/* ===== 文字スタイル（文字入れ工房 moji-ire から移植） ===== */
+const LS_FONTS = [
+  { f:'M PLUS Rounded 1c', g:'丸ゴシック', w:[400,500,700,800,900] },
+  { f:'Zen Maru Gothic',   g:'丸ゴシック', w:[400,500,700,900] },
+  { f:'Kiwi Maru',         g:'丸ゴシック', w:[400,500] },
+  { f:'M PLUS 1p',         g:'ゴシック',   w:[400,500,700,800,900] },
+  { f:'Dela Gothic One',   g:'ゴシック',   w:[400] },
+  { f:'Mochiy Pop One',    g:'ポップ',     w:[400] },
+  { f:'RocknRoll One',     g:'ポップ',     w:[400] },
+  { f:'Reggae One',        g:'ポップ',     w:[400] },
+  { f:'Potta One',         g:'ポップ',     w:[400] },
+  { f:'Hachi Maru Pop',    g:'手書き',     w:[400] },
+  { f:'Yusei Magic',       g:'手書き',     w:[400] },
+  { f:'Klee One',          g:'手書き',     w:[400,600] },
+  { f:'Yomogi',            g:'手書き',     w:[400] },
+  { f:'Yuji Syuku',        g:'筆文字',     w:[400] },
+];
+const LS_FONT_BY_NAME = Object.fromEntries(LS_FONTS.map(f=> [f.f, f]));
+const lsClone = o => JSON.parse(JSON.stringify(o));
+function lsMerge(base, over){
+  Object.keys(over || {}).forEach(k=>{
+    const v = over[k];
+    if(v && typeof v === 'object' && !Array.isArray(v) && base[k] && typeof base[k] === 'object') lsMerge(base[k], v);
+    else base[k] = v;
+  });
+  return base;
+}
+const LS_BASE_STYLE = {
+  font:'M PLUS Rounded 1c', weight:800,
+  fill:{ type:'solid', color:'#2E3A46', color2:'#FFFFFF' },
+  stroke1:{ on:false, color:'#FFFFFF', width:0.11 },   // 幅は文字サイズに対する割合
+  stroke2:{ on:false, color:'#000000', width:0.05 },   // 外側のもう1本の縁
+  shadow:{ on:false, color:'#000000', opacity:0.35, blur:0.08, x:0, y:0.03 },
+  glow:{ on:false, color:'#FFFFFF', size:0.3, strength:2 },
+};
+const lsStyle = over => lsMerge(lsClone(LS_BASE_STYLE), over);
+const LS_PRESETS = [
+  { name:'いつもの', style:null },
+  { name:'白フチ 丸ゴ', style: lsStyle({ font:'M PLUS Rounded 1c', weight:900, fill:{ color:'#2E3A46' }, stroke1:{ on:true, color:'#FFFFFF', width:0.13 }, shadow:{ on:true, opacity:0.25, blur:0.06, y:0.02 } }) },
+  { name:'LINEグリーン', style: lsStyle({ font:'RocknRoll One', weight:400, fill:{ color:'#06C755' }, stroke1:{ on:true, color:'#FFFFFF', width:0.14 }, stroke2:{ on:true, color:'#0A5C2F', width:0.04 } }) },
+  { name:'ポップ ピンク', style: lsStyle({ font:'Mochiy Pop One', weight:400, fill:{ color:'#FF4F9A' }, stroke1:{ on:true, color:'#FFFFFF', width:0.14 }, stroke2:{ on:true, color:'#C2185B', width:0.04 } }) },
+  { name:'ピンクグラデ', style: lsStyle({ font:'Mochiy Pop One', weight:400, fill:{ type:'gradient', color:'#FFB3D9', color2:'#FF3D8B' }, stroke1:{ on:true, color:'#FFFFFF', width:0.14 }, stroke2:{ on:true, color:'#C2185B', width:0.05 } }) },
+  { name:'水色グラデ', style: lsStyle({ font:'Zen Maru Gothic', weight:900, fill:{ type:'gradient', color:'#BFEFFF', color2:'#2F8FE0' }, stroke1:{ on:true, color:'#FFFFFF', width:0.14 }, stroke2:{ on:true, color:'#1D5FA8', width:0.04 } }) },
+  { name:'バラエティ', style: lsStyle({ font:'M PLUS 1p', weight:900, fill:{ color:'#FFFFFF' }, stroke1:{ on:true, color:'#E60033', width:0.10 }, stroke2:{ on:true, color:'#FFFFFF', width:0.08 }, shadow:{ on:true, opacity:0.35, blur:0.08, x:0.02, y:0.03 } }) },
+  { name:'赤×白×黒', style: lsStyle({ font:'Dela Gothic One', weight:400, fill:{ color:'#E60033' }, stroke1:{ on:true, color:'#FFFFFF', width:0.12 }, stroke2:{ on:true, color:'#111111', width:0.06 } }) },
+  { name:'黒×黄縁', style: lsStyle({ font:'Dela Gothic One', weight:400, fill:{ color:'#111111' }, stroke1:{ on:true, color:'#FFE100', width:0.14 }, stroke2:{ on:true, color:'#111111', width:0.05 } }) },
+  { name:'金グラデ', style: lsStyle({ font:'M PLUS 1p', weight:900, fill:{ type:'gradient', color:'#FFF6CF', color2:'#B8862B' }, stroke1:{ on:true, color:'#3B2600', width:0.06 }, stroke2:{ on:true, color:'#FFFFFF', width:0.07 } }) },
+  { name:'ネオン 水色', style: lsStyle({ font:'Zen Maru Gothic', weight:700, fill:{ color:'#EAFFFF' }, stroke1:{ on:true, color:'#00A8D6', width:0.05 }, glow:{ on:true, color:'#00D5FF', size:0.4, strength:3 } }) },
+  { name:'手書き 白縁', style: lsStyle({ font:'Yusei Magic', weight:400, fill:{ color:'#333333' }, stroke1:{ on:true, color:'#FFFFFF', width:0.14 } }) },
+  { name:'手書き まる', style: lsStyle({ font:'Hachi Maru Pop', weight:400, fill:{ color:'#E8572A' }, stroke1:{ on:true, color:'#FFFFFF', width:0.15 } }) },
+  { name:'筆文字', style: lsStyle({ font:'Yuji Syuku', weight:400, fill:{ color:'#111111' }, stroke1:{ on:true, color:'#FFFFFF', width:0.12 } }) },
+];
+
+// フォントは使うときに読み込む（日本語フォントは文字の範囲ごとに分かれていて、必要な分だけ届く）
+const lsFontCss = {};
+function lsLoadFontCss(family){
+  if(family === 'M PLUS Rounded 1c') return Promise.resolve(); // ページで読み込み済み
+  if(!lsFontCss[family]){
+    const ft = LS_FONT_BY_NAME[family];
+    lsFontCss[family] = new Promise(res=>{
+      const link = document.createElement('link');
+      link.rel = 'stylesheet';
+      link.href = `https://fonts.googleapis.com/css2?family=${family.replace(/ /g,'+')}:wght@${(ft ? ft.w : [400]).join(';')}&display=swap`;
+      link.onload = ()=> res(); link.onerror = ()=> res();
+      setTimeout(res, 8000);
+      document.head.appendChild(link);
+    });
+  }
+  return lsFontCss[family];
+}
+function lsFontOf(cfg){
+  const st = cfg && cfg.style;
+  return st ? { family: st.font, weight: st.weight } : { family:'M PLUS Rounded 1c', weight:800 };
+}
+async function ensureTextFont(cfg, text){
+  const { family, weight } = lsFontOf(cfg);
+  try{
+    await lsLoadFontCss(family);
+    await Promise.race([
+      document.fonts.load(`${weight} 40px "${family}"`, text || 'あ'),
+      new Promise(r=> setTimeout(r, 8000)),
+    ]);
+  }catch(e){}
+}
+function lsHexA(hex, a){
+  const c = (hex || '#000000').replace('#','');
+  return `rgba(${parseInt(c.substr(0,2),16)},${parseInt(c.substr(2,2),16)},${parseInt(c.substr(4,2),16)},${a})`;
+}
+function lsFontStr(cfg, px){
+  const { family, weight } = lsFontOf(cfg);
+  return `${weight} ${px}px "${family}", sans-serif`;
+}
+// 原点を文字の中心にした状態で呼ぶ。縁→外側の縁→影・光彩→塗りの順は文字入れ工房と同じ
+function drawStyledText(ctx, text, S, st){
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.miterLimit = 2;
+  const s1 = st.stroke1.on ? st.stroke1.width * S : 0;
+  const s2 = st.stroke2.on ? st.stroke2.width * S : 0;
+  let fill = st.fill.color;
+  if(st.fill.type === 'gradient'){
+    const g = ctx.createLinearGradient(0, -S*0.5, 0, S*0.5);
+    g.addColorStop(0, st.fill.color); g.addColorStop(1, st.fill.color2);
+    fill = g;
+  }
+  const outer = ()=>{
+    if(s1 + s2 > 0){ ctx.lineWidth = 2*(s1+s2); ctx.strokeStyle = s2 ? st.stroke2.color : st.stroke1.color; ctx.strokeText(text, 0, 0); }
+    else { ctx.fillStyle = fill; ctx.fillText(text, 0, 0); }
+  };
+  if(st.glow.on && st.glow.size > 0){
+    ctx.save();
+    ctx.shadowColor = st.glow.color; ctx.shadowBlur = st.glow.size * S; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    for(let i=0; i<(st.glow.strength || 1); i++) outer();
+    ctx.restore();
+  }
+  if(st.shadow.on){
+    ctx.save();
+    ctx.shadowColor = lsHexA(st.shadow.color, st.shadow.opacity);
+    ctx.shadowBlur = st.shadow.blur * S;
+    ctx.shadowOffsetX = st.shadow.x * S; ctx.shadowOffsetY = st.shadow.y * S;
+    outer();
+    ctx.restore();
+  }
+  if(s2 > 0){ ctx.lineWidth = 2*(s1+s2); ctx.strokeStyle = st.stroke2.color; ctx.strokeText(text, 0, 0); }
+  if(s1 > 0){ ctx.lineWidth = 2*s1; ctx.strokeStyle = st.stroke1.color; ctx.strokeText(text, 0, 0); }
+  ctx.fillStyle = fill;
+  ctx.fillText(text, 0, 0);
+}
+// 縁取りなどで文字の外側に広がる幅（はみ出し判定・つかみの大きさに使う）
+function lsTextPad(cfg, S){
+  const st = cfg.style;
+  if(!st) return (cfg.bgStyle !== 'bubble' && cfg.outline) ? Math.max(3, S*0.22)/2 : 0;
+  return (st.stroke1.on ? st.stroke1.width*S : 0) + (st.stroke2.on ? st.stroke2.width*S : 0);
+}
+
+
+
+/* ===== スタイル見本・細かく調整・全部に適用 ===== */
+const TE_SAMPLE_FALLBACK = 'スタンプ';
+// 「いつもの」を細かく調整し始めたら、同じ見た目のスタイルに置き換えてから変える
+function ensureTeStyle(){
+  if(!teStyle){
+    teStyle = lsStyle({ font:'M PLUS Rounded 1c', weight:800, fill:{ color: teColor.value },
+      stroke1:{ on: teOutline.checked, color: outlineColorFor(teColor.value), width:0.11 } });
+  }
+  return teStyle;
+}
+function heaviestWeight(family){
+  const ft = LS_FONT_BY_NAME[family];
+  return ft ? Math.max(...ft.w) : 400;
+}
+teFont.innerHTML = LS_FONTS.map(ft=> `<option value="${ft.f}">${ft.g}｜${ft.f}</option>`).join('');
+function syncFineUI(){
+  const st = teStyle;
+  teFont.value = st ? st.font : 'M PLUS Rounded 1c';
+  if(st){
+    teColor.value = st.fill.color;
+    teOutline.checked = !!(st.stroke1.on || st.stroke2.on);
+    teStrokeColor.value = st.stroke1.color;
+    teStrokeW.value = Math.round(st.stroke1.width * 100);
+  }else{
+    teStrokeColor.value = outlineColorFor(teColor.value);
+    teStrokeW.value = 11;
+  }
+}
+teFont.addEventListener('change', ()=>{
+  const st = ensureTeStyle();
+  st.font = teFont.value;
+  st.weight = heaviestWeight(teFont.value);
+  updateTeLabelStyle();
+  ensureTextFont({ style: st }, teTextInput.value).then(updateTeLabelStyle);
+});
+teColor.addEventListener('input', ()=>{
+  if(teStyle) teStyle.fill = { type:'solid', color: teColor.value, color2: teStyle.fill.color2 };
+  updateTeLabelStyle();
+});
+teOutline.addEventListener('change', ()=>{
+  if(teStyle){
+    teStyle.stroke1.on = teOutline.checked;
+    if(!teOutline.checked) teStyle.stroke2.on = false;
+  }
+  updateTeLabelStyle();
+});
+teStrokeColor.addEventListener('input', ()=>{
+  const st = ensureTeStyle();
+  st.stroke1.on = true; st.stroke1.color = teStrokeColor.value;
+  teOutline.checked = true;
+  updateTeLabelStyle();
+});
+teStrokeW.addEventListener('input', ()=>{
+  const st = ensureTeStyle();
+  st.stroke1.on = true; st.stroke1.width = (+teStrokeW.value) / 100;
+  teOutline.checked = true;
+  updateTeLabelStyle();
+});
+
+// 見本の帯：入力中の文字を、それぞれのスタイルで描いて並べる
+const LS_LEGACY_SAMPLE = lsStyle({ font:'M PLUS Rounded 1c', weight:800, fill:{ color:TE_DEFAULT_COLOR }, stroke1:{ on:true, color:'#FFFFFF', width:0.11 } });
+LS_PRESETS.forEach((p, i)=>{
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.dataset.idx = i;
+  btn.title = p.name;
+  btn.innerHTML = `<canvas></canvas><span>${p.name}</span>`;
+  btn.addEventListener('click', ()=> applyPreset(i));
+  teStyleStrip.appendChild(btn);
+});
+function drawStripSamples(){
+  const text = Array.from((teTextInput.value || '').trim() || TE_SAMPLE_FALLBACK).slice(0, 6).join('');
+  const dpr = Math.min(3, window.devicePixelRatio || 1);
+  teStyleStrip.querySelectorAll('button').forEach(btn=>{
+    const p = LS_PRESETS[+btn.dataset.idx];
+    const st = p.style || LS_LEGACY_SAMPLE;
+    const c = btn.querySelector('canvas');
+    const W = Math.round(84 * dpr), H = Math.round(46 * dpr);
+    if(c.width !== W || c.height !== H){ c.width = W; c.height = H; }
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, W, H);
+    let S = H * 0.5;
+    ctx.font = `${st.weight} ${S}px "${st.font}", sans-serif`;
+    const pad = (st.stroke1.on ? st.stroke1.width : 0) + (st.stroke2.on ? st.stroke2.width : 0);
+    const w = ctx.measureText(text).width + 2 * pad * S;
+    if(w > W * 0.88) S *= (W * 0.88) / w;
+    ctx.font = `${st.weight} ${S}px "${st.font}", sans-serif`;
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.save(); ctx.translate(W/2, H/2);
+    drawStyledText(ctx, text, S, st);
+    ctx.restore();
+  });
+}
+function refreshStripActive(){
+  const cur = teStyle ? JSON.stringify(teStyle) : null;
+  teStyleStrip.querySelectorAll('button').forEach(btn=>{
+    const p = LS_PRESETS[+btn.dataset.idx];
+    btn.classList.toggle('active', p.style ? JSON.stringify(p.style) === cur : cur === null);
+  });
+}
+let stripFontsRequested = false;
+function preloadStripFonts(){
+  if(stripFontsRequested) return;
+  stripFontsRequested = true;
+  LS_PRESETS.filter(p=> p.style).forEach(p=> lsLoadFontCss(p.style.font));
+}
+function applyPreset(i){
+  const p = LS_PRESETS[i];
+  if(p.style){
+    teStyle = lsClone(p.style);
+  }else{
+    teStyle = null;
+    teColor.value = TE_DEFAULT_COLOR;
+    teOutline.checked = true;
+  }
+  syncFineUI();
+  updateTeLabelStyle();
+  ensureTextFont({ style: teStyle }, teTextInput.value).then(updateTeLabelStyle);
+}
+let stripTimer = null;
+teTextInput.addEventListener('input', ()=>{
+  clearTimeout(stripTimer);
+  stripTimer = setTimeout(()=>{
+    drawStripSamples();
+    ensureTextFont({ style: teStyle }, teTextInput.value).then(updateTeLabelStyle);
+  }, 150);
+});
+// フォントが届いたら見本とプレビューを描き直す
+if(document.fonts && document.fonts.addEventListener){
+  document.fonts.addEventListener('loadingdone', ()=>{
+    if(teOverlay.style.display === 'none') return;
+    drawStripSamples();
+    updateTeLabelStyle();
+  });
+}
+
+// 今の文字スタイル（フォント・色・縁取り・大きさ・横幅・吹き出し）を、ほかの画像にもそろえる。文字の内容と位置はそのまま
+teApplyAll.addEventListener('click', ()=>{
+  const others = files.filter(x=> x.id !== teCurrentFileId);
+  if(!others.length){
+    teApplyAll.textContent = 'ほかに画像がありません';
+    setTimeout(()=>{ teApplyAll.textContent = 'この文字スタイルを全部の画像に使う'; }, 1800);
+    return;
+  }
+  if(!confirm(`今の文字スタイル（フォント・色・縁取り・大きさ・横幅・吹き出し）を、ほかの${others.length}枚にも使います。\n文字の内容と位置はそのままです。よろしいですか？`)) return;
+  const cur = collectTextCfgFromUI();
+  const look = { fontPct:cur.fontPct, color:cur.color, outline:cur.outline, style:cur.style, bgStyle:cur.bgStyle, tailDir:cur.tailDir, stretchPct:cur.stretchPct };
+  others.forEach(x=>{
+    x.textCfg = Object.assign({}, DEFAULT_TEXT_CFG, x.textCfg, lsClone(look));
+    persistFile(x);
+  });
+  teApplyAll.textContent = `✓ ほかの${others.length}枚にも使いました`;
+  setTimeout(()=>{ teApplyAll.textContent = 'この文字スタイルを全部の画像に使う'; }, 2200);
+});
+
 
 function teClamp(v){ return Math.max(2, Math.min(98, v)); }
 
@@ -819,7 +1102,7 @@ teTextLabel.addEventListener('pointermove', e=>{
   const yPct = teClamp(((e.clientY - rect.top) / rect.height) * 100);
   teTextLabel.style.left = xPct + '%';
   teTextLabel.style.top = yPct + '%';
-  updateTeTailPosition();
+  updateTeTailPosition(); // キャンバスの文字も一緒に動かす
 });
 teTextLabel.addEventListener('pointerup', ()=>{ teDragging = false; });
 
@@ -844,8 +1127,9 @@ function collectTextCfgFromUI(){
     text: teTextInput.value,
     xPct, yPct,
     fontPct: +teFontSize.value,
-    color: teColor.value,
+    color: teStyle ? teStyle.fill.color : teColor.value,
     outline: teOutline.checked,
+    style: teStyle ? lsClone(teStyle) : null,
     bgStyle: teBgStyle,
     tailDir: teTailDir,
     stretchPct: +teStretch.value,
@@ -893,6 +1177,7 @@ async function renderFinalCanvasForCurrentFile(onProgress){
   if(editCfg.bgRemoval){
     img = await getBgRemovedImage(f, img, onProgress);
   }
+  if(textCfg.enabled) await ensureTextFont(textCfg, textCfg.text);
   // 1MB以下への減色に使う部品（読み込めなくても、そのままのPNGで保存はできる）
   try{ await loadExportLibs(); }catch(e){}
 
@@ -1016,10 +1301,11 @@ function drawBubbleTail(ctx, x, y, boxLeft, boxTop, boxW, boxH, dir, size){
 
 // 文字は「最終的な出力サイズのキャンバス」に直接描く。
 // （ズーム・トリミングされる前の元画像に描いてしまうと、編集画面のプレビューでの位置とズレる）
+
 function drawTextOnCanvas(ctx, canvasW, canvasH, cfg){
   const fontSize = Math.round((cfg.fontPct/100) * canvasH);
   const stretch = (cfg.stretchPct || 100) / 100;
-  ctx.font = `800 ${fontSize}px 'M PLUS Rounded 1c', sans-serif`;
+  ctx.font = lsFontStr(cfg, fontSize);
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   const x = (cfg.xPct/100) * canvasW;
@@ -1049,6 +1335,11 @@ function drawTextOnCanvas(ctx, canvasW, canvasH, cfg){
   ctx.save();
   ctx.translate(x, y);
   ctx.scale(stretch, 1);
+  if(cfg.style){
+    drawStyledText(ctx, cfg.text, fontSize, cfg.style);
+    ctx.restore();
+    return;
+  }
   if(cfg.bgStyle !== 'bubble' && cfg.outline){
     // 縮小表示でも潰れないよう、やや太めのフチ（フォントサイズの約22%）
     ctx.lineWidth = Math.max(3, fontSize*0.22) / stretch;
@@ -1138,6 +1429,7 @@ runBtn.addEventListener('click', async ()=>{
       }
 
       const hasText = f.textCfg && f.textCfg.enabled && f.textCfg.text.trim();
+      if(hasText) await ensureTextFont(f.textCfg, f.textCfg.text);
       if(hasText) statusEl.textContent = `文字を描画中… (${f.file.name})`;
 
       const base = baseName(f.file.name);
@@ -1233,6 +1525,47 @@ if(clearAllBtn){
 
 updateRunBtn();
 restoreFiles();
+// ===== 貼り付けで取り込む（Ctrl+V／ボタン）=====
+function lineTabVisible(){
+  const app = document.getElementById('lineApp');
+  return app && !app.hidden;
+}
+document.addEventListener('paste', e=>{
+  if(!lineTabVisible()) return;
+  const t = e.target;
+  if(t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return; // 文字の入力欄への貼り付けは邪魔しない
+  const imgs = Array.from((e.clipboardData && e.clipboardData.files) || []).filter(f=> (f.type || '').startsWith('image/'));
+  if(!imgs.length) return;
+  e.preventDefault();
+  handleFiles(imgs.map((f, i)=> new File([f], f.name && f.name !== 'image.png' ? f.name : `貼り付け_${Date.now()}_${i+1}.png`, { type:f.type, lastModified: Date.now() })));
+});
+document.getElementById('lsPasteBtn').addEventListener('click', async ()=>{
+  if(!navigator.clipboard || !navigator.clipboard.read){
+    statusEl.className = 'status err';
+    statusEl.textContent = 'このブラウザはボタンからの貼り付けに対応していません。Ctrl+V（スマホは長押し→ペースト）をお使いください';
+    return;
+  }
+  try{
+    const items = await navigator.clipboard.read();
+    const out = [];
+    for(const item of items){
+      const type = item.types.find(t=> t.startsWith('image/'));
+      if(!type) continue;
+      const blob = await item.getType(type);
+      out.push(new File([blob], `貼り付け_${Date.now()}_${out.length+1}.${type.split('/')[1] || 'png'}`, { type, lastModified: Date.now() }));
+    }
+    if(!out.length){
+      statusEl.className = 'status err';
+      statusEl.textContent = 'コピーされた画像が見つかりませんでした。画像をコピーしてからもう一度押してください';
+      return;
+    }
+    handleFiles(out);
+  }catch(e){
+    statusEl.className = 'status err';
+    statusEl.textContent = '貼り付けできませんでした（ブラウザの許可が必要な場合があります）';
+  }
+});
+
 window.LineStamp = { handleFiles: handleFiles };
 
 // .../#line で開いたときは、最初からLINEスタンプタブを表示する
