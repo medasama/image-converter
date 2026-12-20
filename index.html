@@ -118,6 +118,8 @@
   }
   .field{display:flex;flex-direction:column;gap:6px;}
   .field label{font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#7a7364;}
+  .field label.clean-check{display:flex;align-items:center;gap:6px;height:38px;font-size:14px;text-transform:none;letter-spacing:0;color:var(--ink);cursor:pointer;}
+  .clean-check input{width:16px;height:16px;}
   select, input[type=number]{
     font-family:'IBM Plex Mono',monospace;
     font-size:14px;
@@ -450,6 +452,10 @@
           <option value="isnet_quint8" selected>速い（軽量AI）</option>
           <option value="isnet_fp16">きれい（標準AI・やや遅い）</option>
         </select>
+      </div>
+      <div class="field">
+        <label for="bgClean">仕上げ</label>
+        <label class="clean-check"><input type="checkbox" id="bgClean" checked> 残りかすを消す</label>
       </div>
       <div class="field">
         <label for="bgResizeMax">サイズ上限(長辺)</label>
@@ -794,6 +800,7 @@
           <option value="isnet_quint8">速い（軽量AI）</option>
           <option value="isnet_fp16">きれい（標準AI・やや遅い）</option>
         </select>
+        <label class="check-inline"><input type="checkbox" id="lsBgClean" checked> 残りかすを消す</label>
       </div>
       <button class="runbtn" id="lsRunBtn" disabled>画像を追加してください</button>
       <div class="status" id="status"></div>
@@ -1160,16 +1167,72 @@ function hasTransparency(canvas){
   return n > (d.length / 4) * 0.01;
 }
 // AIが作った透明度を、元の画像に掛け合わせる（元から透明だったところは必ず透明のまま）
-function applyMask(orig, mask){
+// AIの透明度から「残りかす」を取り除く。
+// 1) 薄い半透明（紙の質感などをAIが少しだけ主役と見たもの）は透明に、濃い半透明は不透明に寄せる
+// 2) いちばん大きな塊の15%未満しかない、離れた小さな塊を消す
+// 3) 主役の中にあいた小さな穴（白いファーの点抜けなど）を埋める
+const CLEAN_LO = 96, CLEAN_HI = 224, CLEAN_KEEP_RATIO = 0.15, CLEAN_HOLE_RATIO = 0.0005;
+function labelRegions(w, h, isOn){
+  const n = w * h, labels = new Int32Array(n), sizes = [0], stack = new Int32Array(n);
+  let next = 0;
+  for (let p = 0; p < n; p++){
+    if (labels[p] || !isOn(p)) continue;
+    next++;
+    let sp = 0, size = 0;
+    stack[sp++] = p; labels[p] = next;
+    while (sp){
+      const q = stack[--sp]; size++;
+      const x = q % w;
+      if (x > 0 && !labels[q - 1] && isOn(q - 1)){ labels[q - 1] = next; stack[sp++] = q - 1; }
+      if (x < w - 1 && !labels[q + 1] && isOn(q + 1)){ labels[q + 1] = next; stack[sp++] = q + 1; }
+      if (q >= w && !labels[q - w] && isOn(q - w)){ labels[q - w] = next; stack[sp++] = q - w; }
+      if (q < n - w && !labels[q + w] && isOn(q + w)){ labels[q + w] = next; stack[sp++] = q + w; }
+    }
+    sizes.push(size);
+  }
+  return { labels, sizes };
+}
+function cleanAlpha(a, w, h){
+  const n = w * h;
+  for (let p = 0; p < n; p++){
+    const v = (a[p] - CLEAN_LO) * 255 / (CLEAN_HI - CLEAN_LO);
+    a[p] = v <= 0 ? 0 : v >= 255 ? 255 : Math.round(v);
+  }
+  // 離れた小さな塊を消す
+  const fg = labelRegions(w, h, p => a[p] > 0);
+  let maxSize = 0;
+  for (let i = 1; i < fg.sizes.length; i++) if (fg.sizes[i] > maxSize) maxSize = fg.sizes[i];
+  const minKeep = maxSize * CLEAN_KEEP_RATIO;
+  for (let p = 0; p < n; p++){
+    const l = fg.labels[p];
+    if (l && fg.sizes[l] < minKeep) a[p] = 0;
+  }
+  // 小さな穴を埋める（画像の端につながる透明部分は穴ではない）
+  const bg = labelRegions(w, h, p => a[p] < 128);
+  const touchesEdge = new Uint8Array(bg.sizes.length);
+  for (let x = 0; x < w; x++){ touchesEdge[bg.labels[x]] = 1; touchesEdge[bg.labels[n - w + x]] = 1; }
+  for (let y = 0; y < h; y++){ touchesEdge[bg.labels[y * w]] = 1; touchesEdge[bg.labels[y * w + w - 1]] = 1; }
+  const maxHole = n * CLEAN_HOLE_RATIO;
+  for (let p = 0; p < n; p++){
+    const l = bg.labels[p];
+    if (l && !touchesEdge[l] && bg.sizes[l] <= maxHole) a[p] = 255;
+  }
+  return a;
+}
+
+function applyMask(orig, mask, clean){
   const w = orig.width, h = orig.height;
   const m = document.createElement('canvas'); m.width = w; m.height = h;
   m.getContext('2d').drawImage(mask, 0, 0, w, h);
   const md = m.getContext('2d').getImageData(0, 0, w, h).data;
+  const ma = new Uint8ClampedArray(w * h);
+  for (let p = 0; p < ma.length; p++) ma[p] = md[p * 4 + 3];
+  if (clean) cleanAlpha(ma, w, h);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   ctx.drawImage(orig, 0, 0);
   const od = ctx.getImageData(0, 0, w, h);
-  for (let i = 3; i < od.data.length; i += 4) od.data[i] = Math.round(od.data[i] * md[i] / 255);
+  for (let p = 0; p < ma.length; p++) od.data[p * 4 + 3] = Math.round(od.data[p * 4 + 3] * ma[p] / 255);
   ctx.putImageData(od, 0, 0);
   return c;
 }
@@ -1442,7 +1505,7 @@ async function runBg(targets, keepTransparent){
       let maskImg;
       try { maskImg = await loadImageEl(url); } finally { URL.revokeObjectURL(url); }
       // AIの透明度を元の画像に掛け合わせる（色は元の画像のまま、元から透明な所は透明のまま）
-      const resultCanvas = applyMask(c, maskImg);
+      const resultCanvas = applyMask(c, maskImg, $('bgClean').checked);
       const blob = await canvasToBlob(resultCanvas, 'image/png');
       finishOutput(out, blob, `${baseName(src.name)}_透過.png`, resultCanvas, true, [], false);
       // 終わった元画像は上の欄から外す（失敗したものは残してやり直せるようにする）

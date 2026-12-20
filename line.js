@@ -18,6 +18,11 @@ try{
 bgModelSelect.addEventListener('change', ()=>{
   try{ localStorage.setItem('lineStampBgModel', bgModelSelect.value); }catch(e){}
 });
+const bgCleanCheck = document.getElementById('lsBgClean');
+try{ if(localStorage.getItem('lineStampBgClean') === '0') bgCleanCheck.checked = false; }catch(e){}
+bgCleanCheck.addEventListener('change', ()=>{
+  try{ localStorage.setItem('lineStampBgClean', bgCleanCheck.checked ? '1' : '0'); }catch(e){}
+});
 
 // ZIP作成(JSZip)・1MB以下への減色(UPNG+pako)の部品は、書き出すときに初めて読み込む
 const scriptCache = {};
@@ -399,7 +404,7 @@ async function removeBackground(img, onProgress){
     let maskImg;
     try{ maskImg = await loadImage(maskUrl); } finally { URL.revokeObjectURL(maskUrl); }
     // AIの透明度を元の画像に掛け合わせる（色は元の画像のまま）
-    result = window.applyMask(c, maskImg);
+    result = window.applyMask(c, maskImg, bgCleanCheck.checked);
   }
   const blob = await window.canvasToBlob(result, 'image/png');
   return loadImage(URL.createObjectURL(blob));
