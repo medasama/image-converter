@@ -240,6 +240,7 @@ function renderThumbs(){
       + `<button class="rm">✕</button>`
       + `<button class="txt${hasText?' on':''}">Aa</button>`
       + (hasBgDone ? `<div class="badge">透過済</div>` : '')
+      + (isLineUsed(f) ? `<div class="badge used" title="前にLINEスタンプの書き出しに使った画像">LINE使用済</div>` : '')
       + `<div class="name">${f.file.name}</div>`;
     div.querySelector('.rm').onclick = e=>{ e.stopPropagation(); removeFile(f.id); };
     div.querySelector('.txt').onclick = e=>{ e.stopPropagation(); openTextEditor(f.id); };
@@ -1392,6 +1393,51 @@ async function canvasToBlobUnder1MB(canvas){
 function baseName(filename){
   return filename.replace(/\.[^.]+$/, '');
 }
+// 「元の名前_透過_20261221」から「_透過_日付」を外して、LINE用のファイル名を短くする
+function stampBase(filename){
+  return baseName(filename).replace(/_透過(_\d{8})?(_\d+)?$/, '') || baseName(filename);
+}
+
+// ===== LINEスタンプに使ったかどうかの記録 =====
+// このブラウザに「名前＋大きさ」で覚えておき、サムネイルに「LINE使用済」と出す
+const LINE_USED_KEY = 'lineUsedFiles';
+function usedKey(f){ return `${f.file.name}__${(f.blob || f.file).size || 0}`; }
+function loadLineUsed(){
+  try { return new Set(JSON.parse(localStorage.getItem(LINE_USED_KEY) || '[]')); } catch(e){ return new Set(); }
+}
+function isLineUsed(f){ return loadLineUsed().has(usedKey(f)); }
+function recordLineUsed(list){
+  const set = loadLineUsed();
+  list.forEach(f=> set.add(usedKey(f)));
+  try { localStorage.setItem(LINE_USED_KEY, JSON.stringify(Array.from(set).slice(-3000))); } catch(e){}
+}
+// 保存先の「背景を消す」に同じ名前・同じ大きさのファイルがあれば、「背景を消す/LINE使用済み」へ移す
+async function moveUsedFiles(picked, list){
+  let bgDir;
+  try { bgDir = await window.SaveDest.open(picked, '背景を消す'); } catch(e){ return 0; }
+  let usedDir = null, moved = 0;
+  for(const f of list){
+    const name = f.file.name;
+    let fh;
+    try { fh = await bgDir.getFileHandle(name); } catch(e){ continue; }
+    try{
+      const cur = await fh.getFile();
+      if(cur.size !== (f.blob || f.file).size) continue; // 名前が同じでも中身が違う画像は動かさない
+      if(!usedDir) usedDir = await bgDir.getDirectoryHandle('LINE使用済み', { create:true });
+      const dest = await window.SaveDest.freeName(usedDir, name);
+      let done = false;
+      if(typeof fh.move === 'function'){
+        try { await fh.move(usedDir, dest); done = true; } catch(e){}
+      }
+      if(!done){
+        await window.SaveDest.write(usedDir, dest, cur);
+        await bgDir.removeEntry(name);
+      }
+      moved++;
+    }catch(e){ /* 動かせなかった画像はそのままにする */ }
+  }
+  return moved;
+}
 
 runBtn.addEventListener('click', async ()=>{
   const sizes = selectedSizes();
@@ -1399,14 +1445,24 @@ runBtn.addEventListener('click', async ()=>{
   const targetFiles = selectedFiles();
   if(targetFiles.length===0 || totalSizeCount===0) return;
 
+  // PCのChrome・Edge：保存先フォルダの許可は、ボタンを押した直後にもらう（処理の後だと許可を求められないため）
+  runBtn.disabled = true;
+  let picked = null;
+  if(window.SaveDest && window.SaveDest.has()){
+    try { picked = await window.SaveDest.get(); }
+    catch(e){ picked = null; } // 選ぶのをやめたときは、いつものダウンロードにする
+  }
+  const date = window.SaveDest ? window.SaveDest.dateStamp() : '';
+  const sfx = date ? `_${date}` : '';
+
   try{ await loadExportLibs(); }catch(e){}
-  if(typeof JSZip === 'undefined'){
+  if(!picked && typeof JSZip === 'undefined'){
     statusEl.className = 'status err';
     statusEl.textContent = 'エラー：ZIP作成用の部品を読み込めませんでした。通信状況を確認して、もう一度お試しください。';
+    runBtn.disabled = false;
     return;
   }
 
-  runBtn.disabled = true;
   statusEl.className = 'status';
   statusEl.textContent = '処理中…';
 
@@ -1437,7 +1493,7 @@ runBtn.addEventListener('click', async ()=>{
       if(hasText) await ensureTextFont(f.textCfg, f.textCfg.text);
       if(hasText) statusEl.textContent = `文字を描画中… (${f.file.name})`;
 
-      const base = baseName(f.file.name);
+      const base = stampBase(f.file.name);
 
       // 文字は「書き出しサイズに収めた後」のキャンバスに描く（編集画面のプレビューと同じ位置になるように）
       // サイズごとに「文字」チェックがOFFなら、そのサイズだけ文字なしで書き出す
@@ -1447,8 +1503,8 @@ runBtn.addEventListener('click', async ()=>{
         if(hasText && textIncludedForKey(key)) drawTextOnCanvas(canvas.getContext('2d'), canvas.width, canvas.height, f.textCfg);
         const blob = await canvasToBlobUnder1MB(canvas);
         if(!blob){ failed++; continue; }
-        const outName = `${base}_${s.label}_${s.w}x${s.h}.png`;
-        outputs.push({ name: outName, blob });
+        const outName = `${base}_${s.label}_${s.w}x${s.h}${sfx}.png`;
+        outputs.push({ name: outName, blob, src: f });
         statusEl.className = 'status';
         statusEl.textContent = `書き出し中… (${outputs.length}/${total})`;
       }
@@ -1458,8 +1514,8 @@ runBtn.addEventListener('click', async ()=>{
         if(hasText && c.includeText) drawTextOnCanvas(canvas.getContext('2d'), canvas.width, canvas.height, f.textCfg);
         const blob = await canvasToBlob(canvas);
         if(!blob){ failed++; continue; }
-        const outName = `${base}_${c.label}_${c.w}x${c.h}.png`;
-        outputs.push({ name: outName, blob });
+        const outName = `${base}_${c.label}_${c.w}x${c.h}${sfx}.png`;
+        outputs.push({ name: outName, blob, src: f });
         statusEl.className = 'status';
         statusEl.textContent = `書き出し中… (${outputs.length}/${total})`;
       }
@@ -1472,7 +1528,28 @@ runBtn.addEventListener('click', async ()=>{
       return;
     }
 
-    if(outputs.length === 1){
+    if(picked){
+      // 保存先の「透過/LINEスタンプ」へ直接書き込み、使った透過画像は「背景を消す/LINE使用済み」へ移す
+      let lineDir;
+      try { lineDir = await window.SaveDest.open(picked, 'LINEスタンプ'); }
+      catch(e){
+        await window.SaveDest.forget();
+        throw new Error('保存先のフォルダが見つかりませんでした。もう一度書き出して、保存先を選び直してください');
+      }
+      for(let i = 0; i < outputs.length; i++){
+        statusEl.textContent = `保存しています… (${i + 1}/${outputs.length})`;
+        await window.SaveDest.write(lineDir, outputs[i].name, outputs[i].blob);
+      }
+      const used = targetFiles.filter(f=> outputs.some(o=> o.src === f));
+      const moved = await moveUsedFiles(picked, used);
+      recordLineUsed(used);
+      renderThumbs();
+      const root = window.SaveDest.label(picked);
+      statusEl.className = 'status ok';
+      statusEl.textContent = (failed > 0 ? `完了（${outputs.length}枚成功 / ${failed}枚失敗）。` : `完了！ `)
+        + `「${root}/LINEスタンプ」に${outputs.length}枚保存しました。`
+        + (moved ? `使った透過画像${moved}枚は「${root}/背景を消す/LINE使用済み」へ移しました。` : '');
+    }else if(outputs.length === 1){
       // 1枚だけの場合はZIPにせず、PNG単体でダウンロード
       const { name, blob } = outputs[0];
       const url = URL.createObjectURL(blob);
@@ -1502,7 +1579,7 @@ runBtn.addEventListener('click', async ()=>{
       const url = URL.createObjectURL(content);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'line-stamp-images.zip';
+      a.download = `LINEスタンプ${sfx}.zip`;
       document.body.appendChild(a);
       a.click();
       a.remove();
@@ -1512,6 +1589,10 @@ runBtn.addEventListener('click', async ()=>{
       statusEl.textContent = failed > 0
         ? `完了（${outputs.length}枚成功 / ${failed}枚失敗）`
         : `完了！ ${total}枚をZIPでダウンロードしました（${(content.size/1024).toFixed(0)}KB）`;
+    }
+    if(!picked){
+      recordLineUsed(targetFiles.filter(f=> outputs.some(o=> o.src === f)));
+      renderThumbs();
     }
   }catch(err){
     statusEl.className = 'status err';

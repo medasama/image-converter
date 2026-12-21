@@ -210,7 +210,7 @@
   .actions{display:flex;gap:10px;margin-top:14px;flex-wrap:wrap;}
   /* 背景を消すタブの保存まわり */
   .save-dest{font-size:12px;color:#7a7364;margin-top:12px;}
-  .save-dest #saveDestName{color:var(--ink);font-family:'IBM Plex Mono',monospace;}
+  .save-dest .save-dest-name{color:var(--ink);font-family:'IBM Plex Mono',monospace;}
   .linkbtn{background:none;border:none;padding:0 2px;color:var(--teal);text-decoration:underline;cursor:pointer;font-size:12px;}
   .saved{margin-top:18px;border-top:1px dashed #c9c0ad;padding-top:12px;}
   .saved summary{cursor:pointer;font-size:13px;font-weight:600;}
@@ -469,7 +469,7 @@
       </div>
     </div>
     <div class="note">背景の切り抜きはこの端末の中でAIが行います（画像は外に送られません）。初回だけAIのデータ（数十MB）を読み込むので少し時間がかかります。2回目からは速くなります。人物・物・動物など、主役がはっきりした写真ほどきれいに切り抜けます。</div>
-    <div class="note">終わった画像は上の欄から外れ、結果は下に積み上がります。「まとめて保存」で「日付_透過」フォルダにまとめて保存します（PCのChrome・Edgeは選んだ場所にフォルダを作り、それ以外はZIPにします）。保存したものは「保存済み」に移ります。</div>
+    <div class="note">終わった画像は上の欄から外れ、結果は下に積み上がります。「まとめて保存」で、保存先の「透過」フォルダの中の「背景を消す」フォルダに入れます。ファイル名は「元の名前_透過_20261221.png」のように日付付きで、日ごとのフォルダは作りません（PCのChrome・Edgeは選んだフォルダへ直接保存し、それ以外はZIPにします）。保存したものは「保存済み」に移ります。</div>
   </div>
 
   <div class="panel" id="imgRunPanel">
@@ -478,7 +478,7 @@
     <button class="btn big" id="runBtn" disabled>変換する</button>
     <div class="progress" id="progress"></div>
     <div class="list" id="outList"></div>
-    <div class="save-dest" id="saveDest" hidden>保存先：<span id="saveDestName">まだ選んでいません（保存するときに選びます）</span> <button class="linkbtn" id="saveDestChange">変える</button></div>
+    <div class="save-dest" id="saveDest" hidden>保存先：<span class="save-dest-name">まだ選んでいません（保存するときに選びます）</span>/背景を消す <button class="linkbtn save-dest-change">変える</button></div>
     <div class="actions" id="outActions" hidden>
       <button class="btn" id="downloadAllBtn">すべてダウンロード</button>
       <button class="btn" id="shareBtn" hidden>写真に保存</button>
@@ -802,6 +802,7 @@
         </select>
         <label class="check-inline"><input type="checkbox" id="lsBgClean" checked> 残りかすを消す</label>
       </div>
+      <div class="save-dest" id="lsSaveDest" hidden>保存先：<span class="save-dest-name">まだ選んでいません（書き出すときに選びます）</span>/LINEスタンプ <button class="linkbtn save-dest-change">変える</button><br>書き出しに使った透過画像は「背景を消す」から「背景を消す/LINE使用済み」へ移ります。</div>
       <button class="runbtn" id="lsRunBtn" disabled>画像を追加してください</button>
       <div class="status" id="status"></div>
     </div>
@@ -1480,7 +1481,7 @@ async function runBg(targets, keepTransparent){
       if (keepTransparent && src.hasAlpha){
         // もともと透明な画像は、AIに通さずそのまま透過PNGにする
         const blob = await canvasToBlob(c, 'image/png');
-        finishOutput(out, blob, `${baseName(src.name)}_透過.png`, c, true, ['もともと透明なのでそのまま'], false);
+        finishOutput(out, blob, `${baseName(src.name)}_透過_${dateStamp()}.png`, c, true, ['もともと透明なのでそのまま'], false);
         sources = sources.filter(s => s !== src);
         const el0 = $('src-' + src.id);
         if (el0) el0.remove();
@@ -1507,7 +1508,7 @@ async function runBg(targets, keepTransparent){
       // AIの透明度を元の画像に掛け合わせる（色は元の画像のまま、元から透明な所は透明のまま）
       const resultCanvas = applyMask(c, maskImg, $('bgClean').checked);
       const blob = await canvasToBlob(resultCanvas, 'image/png');
-      finishOutput(out, blob, `${baseName(src.name)}_透過.png`, resultCanvas, true, [], false);
+      finishOutput(out, blob, `${baseName(src.name)}_透過_${dateStamp()}.png`, resultCanvas, true, [], false);
       // 終わった元画像は上の欄から外す（失敗したものは残してやり直せるようにする）
       sources = sources.filter(s => s !== src);
       const srcEl = $('src-' + src.id);
@@ -1629,7 +1630,10 @@ clearBtn.addEventListener('click', async () => {
 /* ---------- 背景を消すタブの保存（まとめて保存・写真に保存・保存済み） ---------- */
 const shareBtn = $('shareBtn');
 const saveDestEl = $('saveDest');
-const saveDestName = $('saveDestName');
+const NO_DEST = 'まだ選んでいません（保存するときに選びます）';
+function showSaveDestName(name){
+  document.querySelectorAll('.save-dest-name').forEach(el => { el.textContent = name || NO_DEST; });
+}
 const savedBox = $('savedBox');
 const savedList = $('savedList');
 const savedCountEl = $('savedCount');
@@ -1683,7 +1687,8 @@ function markSaved(list){
 }
 
 function pad2(n){ return String(n).padStart(2, '0'); }
-function todayStr(){ const d = new Date(); return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`; }
+// ファイル名に付ける日付（例：20261221）
+function dateStamp(){ const d = new Date(); return `${d.getFullYear()}${pad2(d.getMonth() + 1)}${pad2(d.getDate())}`; }
 // 同じ名前のファイルが重なったら _2, _3 … を付ける
 function uniqueNames(list){
   const used = new Set();
@@ -1728,7 +1733,7 @@ const SAVE_DIR_KEY = 'bgSaveDir';
 async function pickSaveDir(){
   const h = await window.showDirectoryPicker({ id: 'bg-save', mode: 'readwrite', startIn: 'pictures' });
   try { await idbSet(SAVE_DIR_KEY, h); } catch (e) {}
-  saveDestName.textContent = h.name;
+  showSaveDestName(rootLabel(h));
   return h;
 }
 async function getSaveDir(){
@@ -1740,7 +1745,7 @@ async function getSaveDir(){
     if (p === 'granted') return h;
     // 許可が下りなかったときは覚えていた保存先を忘れて、選び直してもらう
     try { await idbSet(SAVE_DIR_KEY, undefined); } catch (e) {}
-    saveDestName.textContent = 'まだ選んでいません（保存するときに選びます）';
+    showSaveDestName('');
   }
   try { return await pickSaveDir(); }
   catch (e) {
@@ -1748,20 +1753,44 @@ async function getSaveDir(){
     throw new Error('もう一度「まとめて保存」を押して、保存先を選んでください');
   }
 }
-// 「2026-12-11_透過」がすでにあれば _2, _3 … を付けて新しく作る
-async function makeUniqueDir(parent, base){
+// ピクチャ・デスクトップなどの大きなフォルダが選ばれたときは、その中に「透過」フォルダを作ってまとめる
+const BIG_FOLDERS = ['pictures', 'ピクチャ', '画像', 'desktop', 'デスクトップ', 'downloads', 'ダウンロード', 'documents', 'ドキュメント', 'onedrive'];
+function isBigFolder(h){ return BIG_FOLDERS.includes(h.name.toLowerCase()); }
+function rootLabel(h){ return isBigFolder(h) ? `${h.name}/透過` : h.name; }
+// 保存先（透過フォルダ）の中の「背景を消す」「LINEスタンプ」などのフォルダを開く（なければ作る）
+async function openSubDir(picked, ...names){
+  let dir = isBigFolder(picked) ? await picked.getDirectoryHandle('透過', { create: true }) : picked;
+  for (const n of names) dir = await dir.getDirectoryHandle(n, { create: true });
+  return dir;
+}
+// 同じ名前のファイルがフォルダにあれば _2, _3 … を付ける
+async function freeName(dir, name){
+  const b = baseName(name), ext = name.slice(b.length);
   for (let i = 1; i < 1000; i++){
-    const name = i === 1 ? base : `${base}_${i}`;
-    try {
-      await parent.getDirectoryHandle(name);
-    } catch (e) {
-      if (e.name === 'NotFoundError') return parent.getDirectoryHandle(name, { create: true });
-      if (e.name === 'TypeMismatchError') continue; // 同じ名前のファイルがある
+    const n = i === 1 ? name : `${b}_${i}${ext}`;
+    try { await dir.getFileHandle(n); }
+    catch (e) {
+      if (e.name === 'NotFoundError') return n;
+      if (e.name === 'TypeMismatchError') continue; // 同じ名前のフォルダがある
       throw e;
     }
   }
-  throw new Error('フォルダ名を決められませんでした');
+  throw new Error('ファイル名を決められませんでした');
 }
+async function writeFileTo(dir, name, blob){
+  const n = await freeName(dir, name);
+  const fh = await dir.getFileHandle(n, { create: true });
+  const w = await fh.createWritable();
+  await w.write(blob);
+  await w.close();
+  return n;
+}
+// 保存先が消えたり動かされたりしていたら、覚えていたのを忘れて選び直してもらう
+async function forgetSaveDir(){
+  try { await idbSet(SAVE_DIR_KEY, undefined); } catch (e) {}
+  showSaveDestName('');
+}
+window.SaveDest = { has: hasDirPicker, get: getSaveDir, open: openSubDir, write: writeFileTo, freeName, forget: forgetSaveDir, dateStamp, nextZipName, label: rootLabel };
 // ZIPは端末の中を見られないので、その日に何回保存したかを数えて番号を付ける
 function nextZipName(base){
   const key = 'bgZipCount:' + base;
@@ -1788,49 +1817,43 @@ async function saveBgAll(){
   const list = outputs.filter(o => o.status === 'done');
   if (list.length === 0 || running || saving) return;
   saving = true; updateOutActions(); updateRunBtn();
-  const base = `${todayStr()}_透過`;
   const names = uniqueNames(list);
   try {
     if (hasDirPicker()){
-      // PCのChrome・Edge：選んだ場所に日付フォルダを作って直接書き込む
-      let parent;
-      try { parent = await getSaveDir(); }
+      // PCのChrome・Edge：保存先の「透過/背景を消す」に、日付フォルダを作らず直接書き込む
+      let picked;
+      try { picked = await getSaveDir(); }
       catch (e) {
         if (e.name === 'AbortError') { progressEl.textContent = '保存をやめました。'; return; }
         throw e;
       }
       let dir;
-      try { dir = await makeUniqueDir(parent, base); }
+      try { dir = await openSubDir(picked, '背景を消す'); }
       catch (e) {
-        try { await idbSet(SAVE_DIR_KEY, undefined); } catch (e2) {}
-        saveDestName.textContent = 'まだ選んでいません（保存するときに選びます）';
+        await forgetSaveDir();
         throw new Error('保存先のフォルダが見つかりませんでした。もう一度「まとめて保存」を押して、保存先を選び直してください');
       }
       for (let i = 0; i < list.length; i++){
         progressEl.textContent = `保存しています… (${i + 1}/${list.length})`;
-        const fh = await dir.getFileHandle(names[i], { create: true });
-        const w = await fh.createWritable();
-        await w.write(list[i].blob);
-        await w.close();
+        await writeFileTo(dir, names[i], list[i].blob);
       }
       markSaved(list);
-      progressEl.textContent = `「${parent.name}/${dir.name}」に${list.length}枚保存しました。`;
+      progressEl.textContent = `「${rootLabel(picked)}/背景を消す」に${list.length}枚保存しました。`;
     } else {
-      // それ以外：日付フォルダを入れたZIPを1回で保存する
+      // それ以外：ZIPを1回で保存する（中は日付フォルダを作らず、ファイルをそのまま入れる）
       progressEl.textContent = 'ZIPにまとめています…';
       await loadJSZip();
-      const dirName = nextZipName(base);
+      const zipName = nextZipName(`透過_${dateStamp()}`);
       const zip = new JSZip();
-      const folder = zip.folder(dirName);
-      list.forEach((o, i) => folder.file(names[i], o.blob));
+      list.forEach((o, i) => zip.file(names[i], o.blob));
       const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = url; a.download = `${dirName}.zip`;
+      a.href = url; a.download = `${zipName}.zip`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30000);
       markSaved(list);
-      progressEl.textContent = `「${dirName}.zip」として${list.length}枚保存しました。`;
+      progressEl.textContent = `「${zipName}.zip」として${list.length}枚保存しました。`;
     }
   } catch (err) {
     progressEl.textContent = '保存できませんでした：' + ((err && err.message) ? err.message : '原因不明のエラー');
@@ -1857,15 +1880,16 @@ shareBtn.addEventListener('click', async () => {
   }
 });
 
-$('saveDestChange').addEventListener('click', async () => {
+document.querySelectorAll('.save-dest-change').forEach(btn => btn.addEventListener('click', async () => {
   if (saving) return;
   try { await pickSaveDir(); } catch (e) { /* 選ぶのをやめたときは何もしない */ }
-});
+}));
 $('savedClearBtn').addEventListener('click', () => { if (!saving) clearSaved(); });
 
 // 前回の保存先の名前を表示しておく
 if (hasDirPicker()){
-  idbGet(SAVE_DIR_KEY).then(h => { if (h) saveDestName.textContent = h.name; }).catch(() => {});
+  idbGet(SAVE_DIR_KEY).then(h => { if (h) showSaveDestName(rootLabel(h)); }).catch(() => {});
+  $('lsSaveDest').hidden = false;
 }
 
 // 保存していない透過画像があるときは、閉じる・再読み込みの前に確認する

@@ -316,3 +316,5 @@
   border:1.5px dashed var(--teal); background:#fff; color:var(--teal); font-weight:700; font-size:13px;
   cursor:pointer; font-family:inherit;
 }
+#lineApp .thumb .badge.used{ right:auto; left:3px; background:var(--pink, #d9708a); }
+#lineApp .save-dest{ margin:0 0 10px; }
