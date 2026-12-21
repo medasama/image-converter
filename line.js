@@ -386,7 +386,8 @@ async function removeBackground(img, onProgress){
 
   let result;
   if(window.hasTransparency(c)){
-    result = c;
+    // もともと透明な画像はAIに通さない。仕上げがオンなら残りかすだけ消す
+    result = bgCleanCheck.checked ? window.cleanCanvasAlpha(c) : c;
   }else{
     say('背景切り抜きの準備をしています…');
     let lib;

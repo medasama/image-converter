@@ -1221,19 +1221,35 @@ function cleanAlpha(a, w, h){
   return a;
 }
 
+// AIの結果（元の透明度×AIの透明度）に対して残りかすを消す。
+// もともと透明な画像（前に透過した画像など）にも、同じ仕上げをかけられるようにしている。
 function applyMask(orig, mask, clean){
   const w = orig.width, h = orig.height;
   const m = document.createElement('canvas'); m.width = w; m.height = h;
   m.getContext('2d').drawImage(mask, 0, 0, w, h);
   const md = m.getContext('2d').getImageData(0, 0, w, h).data;
-  const ma = new Uint8ClampedArray(w * h);
-  for (let p = 0; p < ma.length; p++) ma[p] = md[p * 4 + 3];
-  if (clean) cleanAlpha(ma, w, h);
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   const ctx = c.getContext('2d');
   ctx.drawImage(orig, 0, 0);
   const od = ctx.getImageData(0, 0, w, h);
-  for (let p = 0; p < ma.length; p++) od.data[p * 4 + 3] = Math.round(od.data[p * 4 + 3] * ma[p] / 255);
+  const a = new Uint8ClampedArray(w * h);
+  for (let p = 0; p < a.length; p++) a[p] = Math.round(od.data[p * 4 + 3] * md[p * 4 + 3] / 255);
+  if (clean) cleanAlpha(a, w, h);
+  for (let p = 0; p < a.length; p++) od.data[p * 4 + 3] = a[p];
+  ctx.putImageData(od, 0, 0);
+  return c;
+}
+// 透明度だけを整理した新しいキャンバスを返す（AIには通さない）
+function cleanCanvasAlpha(orig){
+  const w = orig.width, h = orig.height;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d');
+  ctx.drawImage(orig, 0, 0);
+  const od = ctx.getImageData(0, 0, w, h);
+  const a = new Uint8ClampedArray(w * h);
+  for (let p = 0; p < a.length; p++) a[p] = od.data[p * 4 + 3];
+  cleanAlpha(a, w, h);
+  for (let p = 0; p < a.length; p++) od.data[p * 4 + 3] = a[p];
   ctx.putImageData(od, 0, 0);
   return c;
 }
@@ -1324,7 +1340,7 @@ runBtn.addEventListener('click', async () => {
     // もともと透明な画像をAIに通すと、透明だった所が黒く残ることがあるので、そのまま出すのを勧める
     body += `<p><b>${alphaCount}枚</b>は、もともと背景が透明な画像です（Geminiなどの透過PNG）。そのままでも背景は透けています。AIに通すと、透明だった部分の近くが消えすぎることがあります。</p>`;
     buttons = [{ label: d.otherLabel, value: 'switch', secondary: true }, { label: 'やめる', value: false, secondary: true },
-      { label: '全部AIに通す', value: 'ai', secondary: true }, { label: '透明な画像はそのまま（おすすめ）', value: true }];
+      { label: '全部AIに通す', value: 'ai', secondary: true }, { label: '透明な画像はAIに通さない（おすすめ）', value: true }];
   }
   const ans = await showModal({ title: d.title, body, buttons });
   if (ans === 'switch') { await switchMode(d.other); return; }
@@ -1479,9 +1495,11 @@ async function runBg(targets, keepTransparent){
     try {
       const c = resizeCanvasIfNeeded(src.canvas, getMax(bgResizeSelect));
       if (keepTransparent && src.hasAlpha){
-        // もともと透明な画像は、AIに通さずそのまま透過PNGにする
-        const blob = await canvasToBlob(c, 'image/png');
-        finishOutput(out, blob, `${baseName(src.name)}_透過_${dateStamp()}.png`, c, true, ['もともと透明なのでそのまま'], false);
+        // もともと透明な画像は、AIに通さず透過PNGにする（仕上げがオンなら残りかすだけ消す）
+        const clean = $('bgClean').checked;
+        const kept = clean ? cleanCanvasAlpha(c) : c;
+        const blob = await canvasToBlob(kept, 'image/png');
+        finishOutput(out, blob, `${baseName(src.name)}_透過_${dateStamp()}.png`, kept, true, [clean ? 'もともと透明なので、残りかすだけ消しました' : 'もともと透明なのでそのまま'], false);
         sources = sources.filter(s => s !== src);
         const el0 = $('src-' + src.id);
         if (el0) el0.remove();
